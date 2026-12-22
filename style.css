@@ -248,9 +248,9 @@ h1 span {
 
 .constellation-objectives {
   position: absolute;
-  top: 76px;
+  top: 60px;
   left: 24px;
-  width: min(290px, calc(100vw - 48px));
+  width: min(270px, calc(100vw - 48px));
   padding: 10px;
   border: 1px solid rgba(156, 226, 197, 0.2);
   border-radius: 12px;
@@ -264,7 +264,20 @@ h1 span {
   font-size: 0.76rem;
 }
 
-.constellation-heading p {
+.constellation-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.constellation-progress {
+  flex: 0 0 auto;
+  color: #91a99a;
+  font-size: 0.62rem;
+}
+
+.constellation-instructions {
   margin-top: 3px;
   color: #91a99a;
   font-size: 0.68rem;
@@ -300,6 +313,39 @@ h1 span {
   color: #c7ded0;
   font-size: 0.65rem;
   font-weight: 600;
+}
+
+.constellation-status {
+  max-width: 100%;
+  overflow: hidden;
+  color: #d99b91;
+  font-size: 0.55rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.constellation-target[data-state="nearly-aligned"] .constellation-status {
+  color: #e4c985;
+}
+
+.constellation-target[data-state="stars-aligned"] .constellation-status,
+.constellation-target[data-state="route-ready"] .constellation-status {
+  color: #a7e8bf;
+}
+
+.constellation-target[data-state="complete"] {
+  border-color: rgba(131, 231, 166, 0.58);
+  background: rgba(36, 78, 54, 0.6);
+}
+
+.constellation-target[data-active="true"] {
+  box-shadow: 0 0 0 1px rgba(156, 226, 197, 0.28);
+}
+
+.constellation-target[data-state="complete"] .constellation-status {
+  color: #9cf0b4;
+  font-weight: 700;
 }
 
 .spin-controls {
@@ -388,7 +434,7 @@ h1 span {
     top: auto;
     bottom: 82px;
     left: 12px;
-    width: min(290px, calc(100vw - 24px));
+    width: min(270px, calc(100vw - 24px));
   }
 
   .spin-controls {

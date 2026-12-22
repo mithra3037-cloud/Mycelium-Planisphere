@@ -28,6 +28,8 @@
     {
       name: "The Arc",
       color: "#a7f2c4",
+      rotation: 0.98,
+      requiredRoutes: [0, 1, 2],
       stars: [
         { x: 0.08, y: 0.74 },
         { x: 0.28, y: 0.36 },
@@ -40,6 +42,8 @@
     {
       name: "The Crown",
       color: "#b6e7ff",
+      rotation: 1.96,
+      requiredRoutes: [0, 1, 2],
       stars: [
         { x: 0.08, y: 0.72 },
         { x: 0.28, y: 0.32 },
@@ -52,6 +56,8 @@
     {
       name: "The Root",
       color: "#d2c1ff",
+      rotation: 2.94,
+      requiredRoutes: [0, 1, 2],
       stars: [
         { x: 0.12, y: 0.2 },
         { x: 0.4, y: 0.34 },
@@ -97,8 +103,10 @@
     elapsedTime: 0,
     deltaTime: 0,
     lastTimestamp: 0,
+    wheelAngle: 0,
     spinDirection: 0,
     spinVelocity: 0,
+    completedConstellations: new Set(),
     fps: 60,
     hoveredNode: -1,
     selectedNode: -1,
@@ -118,17 +126,18 @@
     KeyD: 1,
   };
 
+  const constellationTargetCards = new Map();
+
   class PlanisphereComponent {
-    constructor({ x = 0.5, y = 0.5, radius, rotation = 0, rotationSpeed = 0 }) {
+    constructor({ x = 0.5, y = 0.5, radius, rotation = 0 }) {
       this.x = x;
       this.y = y;
       this.radius = radius;
       this.rotation = rotation;
-      this.rotationSpeed = rotationSpeed;
     }
 
     update(dt, spinVelocity = 0) {
-      this.rotation = (this.rotation + (this.rotationSpeed + spinVelocity) * dt) % (Math.PI * 2);
+      this.rotation = (this.rotation + spinVelocity * dt) % (Math.PI * 2);
     }
 
     withTransform(ctx, width, height, draw) {
@@ -270,7 +279,6 @@
   const planisphereComponents = [
     new StarWheelMask({
       radius: 0.36,
-      rotationSpeed: 0.018,
       windows: [
         { inner: 0.48, outer: 0.94, start: -2.5, end: -1.95 },
         { inner: 0.48, outer: 0.94, start: 0.15, end: 0.72 },
@@ -282,18 +290,15 @@
       rings: [0.52, 0.78, 1],
       tickCount: 48,
       majorEvery: 4,
-      rotationSpeed: 0.012,
     }),
     new CircularPlanisphereArray({
       radius: 0.22,
       rings: [0.52, 1],
       tickCount: 24,
       majorEvery: 3,
-      rotationSpeed: -0.02,
     }),
     new ConstellationMarker({
       radius: 0.32,
-      rotationSpeed: -0.009,
       constellations: [
         [[-0.72, -0.1], [-0.42, -0.32], [-0.16, -0.26], [0.08, -0.51]],
         [[0.38, 0.16], [0.61, 0.31], [0.48, 0.58], [0.73, 0.7]],
@@ -302,19 +307,18 @@
     new StarPositionIndicator({
       radius: 0.36,
       rotation: -Math.PI / 2,
-      rotationSpeed: 0.11,
     }),
     new StarPositionIndicator({
       radius: 0.36,
       rotation: 0.55,
-      rotationSpeed: -0.075,
     }),
     new StarPositionIndicator({
       radius: 0.36,
       rotation: 2.45,
-      rotationSpeed: 0.045,
     }),
   ];
+
+  const wheelBaseRotations = planisphereComponents.map((component) => component.rotation);
 
   /**
    * Initialize and resize the canvas to match the viewport and device pixel ratio.
@@ -454,9 +458,91 @@
       const name = document.createElement("span");
       name.className = "constellation-name";
       name.textContent = target.name;
-      card.append(diagram, name);
+      const status = document.createElement("span");
+      status.className = "constellation-status";
+      status.textContent = "Misaligned";
+      card.dataset.state = "misaligned";
+      card.append(diagram, name, status);
       targetList.append(card);
+      constellationTargetCards.set(target.name, { card, status });
     });
+  }
+
+  function getRotatedTargetStar(star, angle) {
+    const scale = state.radius * 1.4;
+    const x = (star.x - 0.5) * scale;
+    const y = (star.y - 0.5) * scale;
+    return {
+      x: state.centerX + x * Math.cos(angle) - y * Math.sin(angle),
+      y: state.centerY + x * Math.sin(angle) + y * Math.cos(angle),
+    };
+  }
+
+  function getTargetPositionError(target) {
+    return Math.max(...target.stars.map((star) => {
+      const current = getRotatedTargetStar(star, state.wheelAngle);
+      const expected = getRotatedTargetStar(star, target.rotation);
+      return Math.hypot(current.x - expected.x, current.y - expected.y);
+    }));
+  }
+
+  function updateConstellationValidation() {
+    let completedCount = 0;
+    const positionTolerance = Math.max(3, state.radius * 0.035);
+    const nearTolerance = state.radius * 0.16;
+    const activeTarget = constellationTargets.find((target) =>
+      !state.completedConstellations.has(target.name)
+    );
+
+    constellationTargets.forEach((target) => {
+      const positionError = getTargetPositionError(target);
+      const starsAligned = positionError <= positionTolerance;
+      const routeConnected = target.requiredRoutes.every((routeIndex) =>
+        state.connectedRoutes.has(routeIndex)
+      );
+      const complete = starsAligned && routeConnected;
+
+      if (complete) {
+        state.completedConstellations.add(target.name);
+      }
+
+      const isComplete = state.completedConstellations.has(target.name);
+      if (isComplete) completedCount++;
+
+      let visualState = "misaligned";
+      let label = "Misaligned";
+      if (isComplete) {
+        visualState = "complete";
+        label = "Complete";
+      } else if (starsAligned) {
+        visualState = "stars-aligned";
+        label = "Connect all spores";
+      } else if (positionError <= nearTolerance) {
+        visualState = "nearly-aligned";
+        label = "Almost aligned";
+      } else if (routeConnected) {
+        visualState = "route-ready";
+        label = "Rotate wheel";
+      }
+
+      const card = constellationTargetCards.get(target.name);
+      if (card.card.dataset.state !== visualState) {
+        card.card.dataset.state = visualState;
+      }
+      const isActive = target === activeTarget;
+      if (card.card.dataset.active !== String(isActive)) {
+        card.card.dataset.active = String(isActive);
+      }
+      if (card.status.textContent !== label) {
+        card.status.textContent = label;
+      }
+    });
+
+    const progress = `${completedCount}/${constellationTargets.length} complete`;
+    const progressElement = document.getElementById("constellationProgress");
+    if (progressElement.textContent !== progress) {
+      progressElement.textContent = progress;
+    }
   }
 
   function findSporeNode(x, y) {
@@ -504,6 +590,7 @@
     const newRoutes = route.filter((routeIndex) => !state.connectedRoutes.has(routeIndex));
     route.forEach((routeIndex) => state.connectedRoutes.add(routeIndex));
     state.selectedNode = nodeIndex;
+    updateConstellationValidation();
 
     if (newRoutes.length === 0) {
       interactionStatus.textContent = `Spore nodes ${startingNode + 1} and ${nodeIndex + 1} are already connected.`;
@@ -556,15 +643,21 @@
     state.mode = "playing";
     state.selectedNode = -1;
     state.connectedRoutes.clear();
+    state.completedConstellations.clear();
     pressedSpinKeys.clear();
     state.spinDirection = 0;
     state.spinVelocity = 0;
+    state.wheelAngle = 0;
+    planisphereComponents.forEach((component, index) => {
+      component.rotation = wheelBaseRotations[index];
+    });
     interactionStatus.textContent = "Select one glowing spore, then another to grow a connected route. Press 1 through 4.";
     levelTitle.textContent = level.title;
     levelDescription.textContent = level.description;
     levelObjective.textContent = level.objective;
     titleScreen.hidden = true;
     gameScreen.hidden = false;
+    updateConstellationValidation();
     document.getElementById("backToMenuButton").focus();
   }
 
@@ -587,7 +680,12 @@
     state.spinVelocity += state.spinDirection * 5 * dt;
     state.spinVelocity *= Math.exp(-2.2 * dt);
     state.spinVelocity = Math.max(-3.5, Math.min(3.5, state.spinVelocity));
-    planisphereComponents.forEach((component) => component.update(dt, state.spinVelocity));
+    const rotationVelocity = state.spinVelocity + (state.mode === "title" ? 0.08 : 0);
+    state.wheelAngle = (state.wheelAngle + rotationVelocity * dt) % (Math.PI * 2);
+    planisphereComponents.forEach((component) => component.update(dt, rotationVelocity));
+    if (state.mode === "playing") {
+      updateConstellationValidation();
+    }
     if (dt > 0) {
       const instantFps = 1 / dt;
       state.fps = state.fps * 0.9 + instantFps * 0.1;
@@ -882,10 +980,66 @@
     });
   }
 
+  function drawConstellationAlignment() {
+    const target = constellationTargets.find((item) =>
+      !state.completedConstellations.has(item.name)
+    );
+    if (!target) return;
+
+    const expectedPoints = target.stars.map((star) =>
+      getRotatedTargetStar(star, target.rotation)
+    );
+    const currentPoints = target.stars.map((star) =>
+      getRotatedTargetStar(star, state.wheelAngle)
+    );
+    const scale = Math.min(state.width / 1000, state.height / 650);
+
+    ctx.save();
+    ctx.lineWidth = Math.max(1, 1.5 * scale);
+    ctx.setLineDash([3 * scale, 4 * scale]);
+    target.connections.forEach(([fromIndex, toIndex]) => {
+      ctx.beginPath();
+      ctx.moveTo(expectedPoints[fromIndex].x, expectedPoints[fromIndex].y);
+      ctx.lineTo(expectedPoints[toIndex].x, expectedPoints[toIndex].y);
+      ctx.strokeStyle = `${target.color}55`;
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+
+    target.connections.forEach(([fromIndex, toIndex]) => {
+      ctx.beginPath();
+      ctx.moveTo(currentPoints[fromIndex].x, currentPoints[fromIndex].y);
+      ctx.lineTo(currentPoints[toIndex].x, currentPoints[toIndex].y);
+      ctx.strokeStyle = "rgba(191, 255, 218, 0.52)";
+      ctx.lineWidth = Math.max(1, 1.8 * scale);
+      ctx.stroke();
+    });
+
+    expectedPoints.forEach((point) => {
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, Math.max(3, 4 * scale), 0, Math.PI * 2);
+      ctx.strokeStyle = target.color;
+      ctx.lineWidth = Math.max(1, 1.4 * scale);
+      ctx.stroke();
+    });
+
+    currentPoints.forEach((point) => {
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, Math.max(2, 2.5 * scale), 0, Math.PI * 2);
+      ctx.fillStyle = "#ecfff2";
+      ctx.shadowColor = target.color;
+      ctx.shadowBlur = 8 * scale;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    });
+    ctx.restore();
+  }
+
   function drawFungalGrove() {
     drawGroveBackground();
     drawPlanisphereComponents();
     drawGroveSoilAndRoots();
+    drawConstellationAlignment();
     drawHyphaeNetwork();
     drawGroveDecorations();
     drawSporeNodes();
