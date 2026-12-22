@@ -25,12 +25,49 @@
     { from: 2, to: 3, curve: [0.56, 0.65, 0.65, 0.72, 0.72, 0.82, 0.82, 0.82] },
   ];
 
+  const dormantSporeDefinitions = [
+    {
+      name: "Spore barrier 1",
+      x: 0.36,
+      y: 0.57,
+      routeIndex: 0,
+      interactionRadius: 0.065,
+      cycleDuration: 11,
+      activeDuration: 3,
+      phaseOffset: 0,
+      branch: [0.3, 0.45, 0.31, 0.5, 0.34, 0.54, 0.36, 0.57],
+    },
+    {
+      name: "Spore barrier 2",
+      x: 0.51,
+      y: 0.55,
+      routeIndex: 1,
+      interactionRadius: 0.065,
+      cycleDuration: 14,
+      activeDuration: 3,
+      phaseOffset: 1,
+      branch: [0.49, 0.44, 0.53, 0.47, 0.49, 0.52, 0.51, 0.55],
+    },
+    {
+      name: "Spore barrier 3",
+      x: 0.7,
+      y: 0.88,
+      routeIndex: 2,
+      interactionRadius: 0.065,
+      cycleDuration: 16,
+      activeDuration: 3.5,
+      phaseOffset: 0.5,
+      branch: [0.68, 0.76, 0.7, 0.79, 0.69, 0.84, 0.7, 0.88],
+    },
+  ];
+
   const constellationTargets = [
     {
       name: "The Arc",
       color: "#a7f2c4",
       rotation: 0.98,
-      requiredRoutes: [0, 1, 2],
+      requiredRoutes: [0],
+      routeLabel: "Spores 1–2",
       stars: [
         { x: 0.08, y: 0.74 },
         { x: 0.28, y: 0.36 },
@@ -44,7 +81,8 @@
       name: "The Crown",
       color: "#b6e7ff",
       rotation: 1.96,
-      requiredRoutes: [0, 1, 2],
+      requiredRoutes: [1],
+      routeLabel: "Spores 2–3",
       stars: [
         { x: 0.08, y: 0.72 },
         { x: 0.28, y: 0.32 },
@@ -58,7 +96,8 @@
       name: "The Root",
       color: "#d2c1ff",
       rotation: 2.94,
-      requiredRoutes: [0, 1, 2],
+      requiredRoutes: [2],
+      routeLabel: "Spores 3–4",
       stars: [
         { x: 0.12, y: 0.2 },
         { x: 0.4, y: 0.34 },
@@ -112,8 +151,14 @@
     portalActivatedAt: 0,
     fps: 60,
     hoveredNode: -1,
+    hoveredHazard: -1,
     selectedNode: -1,
     connectedRoutes: new Set(),
+    dormantSpores: dormantSporeDefinitions.map((spore) => ({
+      ...spore,
+      phase: spore.phaseOffset,
+      active: false,
+    })),
     pointer: {
       x: 0,
       y: 0,
@@ -386,13 +431,27 @@
       state.pointer.y = event.clientY - rect.top;
       state.pointer.active = true;
       state.hoveredNode = findSporeNode(state.pointer.x, state.pointer.y);
-      canvas.style.cursor = state.hoveredNode >= 0 ? "pointer" : "crosshair";
+      state.hoveredHazard = findDormantSpore(state.pointer.x, state.pointer.y);
+      canvas.style.cursor = state.hoveredNode >= 0 || state.hoveredHazard >= 0
+        ? "pointer"
+        : "crosshair";
     });
 
     canvas.addEventListener("pointerdown", (event) => {
       if (state.mode !== "playing") return;
       const rect = canvas.getBoundingClientRect();
-      const nodeIndex = findSporeNode(event.clientX - rect.left, event.clientY - rect.top);
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      const hazardIndex = findDormantSpore(x, y);
+      if (hazardIndex >= 0) {
+        const hazard = state.dormantSpores[hazardIndex];
+        interactionStatus.textContent = hazard.active
+          ? `${hazard.name} is active and blocks pathway ${hazard.routeIndex + 1}.`
+          : `${hazard.name} is dormant; pathway ${hazard.routeIndex + 1} is open.`;
+        return;
+      }
+
+      const nodeIndex = findSporeNode(x, y);
       if (nodeIndex >= 0) selectSporeNode(nodeIndex);
     });
 
@@ -405,6 +464,7 @@
     canvas.addEventListener("pointerleave", () => {
       state.pointer.active = false;
       state.hoveredNode = -1;
+      state.hoveredHazard = -1;
       canvas.style.cursor = "crosshair";
     });
   }
@@ -461,11 +521,14 @@
       const name = document.createElement("span");
       name.className = "constellation-name";
       name.textContent = target.name;
+      const route = document.createElement("span");
+      route.className = "constellation-route";
+      route.textContent = target.routeLabel;
       const status = document.createElement("span");
       status.className = "constellation-status";
       status.textContent = "Misaligned";
       card.dataset.state = "misaligned";
-      card.append(diagram, name, status);
+      card.append(diagram, name, route, status);
       targetList.append(card);
       constellationTargetCards.set(target.name, { card, status });
     });
@@ -500,7 +563,8 @@
     constellationTargets.forEach((target) => {
       const positionError = getTargetPositionError(target);
       const starsAligned = positionError <= positionTolerance;
-      const routeConnected = target.requiredRoutes.every((routeIndex) =>
+      const routeBlocked = target.requiredRoutes.some(isRouteBlocked);
+      const routeConnected = !routeBlocked && target.requiredRoutes.every((routeIndex) =>
         state.connectedRoutes.has(routeIndex)
       );
       const complete = starsAligned && routeConnected;
@@ -517,15 +581,20 @@
       if (isComplete) {
         visualState = "complete";
         label = "Complete";
+      } else if (routeBlocked) {
+        visualState = "path-blocked";
+        label = "Wait for spore";
       } else if (starsAligned) {
         visualState = "stars-aligned";
-        label = "Connect all spores";
+        label = "Connect path";
       } else if (positionError <= nearTolerance) {
         visualState = "nearly-aligned";
         label = "Almost aligned";
       } else if (routeConnected) {
         visualState = "route-ready";
         label = "Rotate wheel";
+      } else {
+        label = "Grow path";
       }
 
       const card = constellationTargetCards.get(target.name);
@@ -564,6 +633,33 @@
     });
   }
 
+  function findDormantSpore(x, y) {
+    return state.dormantSpores.findIndex((spore) => {
+      const dx = x - spore.x * state.width;
+      const dy = y - spore.y * state.height;
+      const radius = spore.interactionRadius * Math.min(state.width, state.height);
+      return dx * dx + dy * dy <= radius * radius;
+    });
+  }
+
+  function isRouteBlocked(routeIndex) {
+    return state.dormantSpores.some((spore) => spore.routeIndex === routeIndex && spore.active);
+  }
+
+  function resetDormantSpores() {
+    state.dormantSpores.forEach((spore) => {
+      spore.phase = spore.phaseOffset;
+      spore.active = spore.phase >= spore.cycleDuration - spore.activeDuration;
+    });
+  }
+
+  function updateDormantSpores(dt) {
+    state.dormantSpores.forEach((spore) => {
+      spore.phase = (spore.phase + dt) % spore.cycleDuration;
+      spore.active = spore.phase >= spore.cycleDuration - spore.activeDuration;
+    });
+  }
+
   function updateSpinDirection() {
     let direction = 0;
     pressedSpinKeys.forEach((key) => {
@@ -594,6 +690,17 @@
     const route = findHyphaeRoute(startingNode, nodeIndex);
     if (route === null) {
       interactionStatus.textContent = "No hyphae route connects those spores.";
+      return;
+    }
+
+    const blockedSpore = route
+      .map((routeIndex) => state.dormantSpores.find((spore) =>
+        spore.routeIndex === routeIndex && spore.active
+      ))
+      .find(Boolean);
+    if (blockedSpore) {
+      interactionStatus.textContent =
+        `${blockedSpore.name} is active; wait for pathway ${blockedSpore.routeIndex + 1} to open.`;
       return;
     }
 
@@ -653,6 +760,7 @@
     state.mode = "playing";
     state.selectedNode = -1;
     state.connectedRoutes.clear();
+    resetDormantSpores();
     state.completedConstellations.clear();
     state.portalState = "inactive";
     state.portalActivatedAt = 0;
@@ -691,6 +799,9 @@
    */
   function update(dt) {
     state.elapsedTime += dt;
+    if (state.mode === "playing") {
+      updateDormantSpores(dt);
+    }
     state.spinVelocity += state.spinDirection * 5 * dt;
     state.spinVelocity *= Math.exp(-2.2 * dt);
     state.spinVelocity = Math.max(-3.5, Math.min(3.5, state.spinVelocity));
@@ -900,7 +1011,8 @@
     };
 
     hyphaeRoutes.forEach((route, routeIndex) => {
-      const active = state.connectedRoutes.has(routeIndex);
+      const blocked = isRouteBlocked(routeIndex);
+      const active = state.connectedRoutes.has(routeIndex) && !blocked;
 
       traceCurve(route.curve);
       ctx.strokeStyle = "rgba(3, 11, 12, 0.78)";
@@ -909,15 +1021,21 @@
       ctx.stroke();
 
       traceCurve(route.curve);
-      ctx.strokeStyle = "rgba(39, 117, 93, 0.28)";
+      ctx.strokeStyle = blocked
+        ? "rgba(196, 77, 58, 0.28)"
+        : "rgba(39, 117, 93, 0.28)";
       ctx.lineWidth = Math.max(5, 11 * scale);
-      ctx.shadowColor = "rgba(84, 233, 168, 0.58)";
-      ctx.shadowBlur = 14 * scale;
+      ctx.shadowColor = blocked
+        ? "rgba(255, 79, 58, 0.42)"
+        : "rgba(84, 233, 168, 0.58)";
+      ctx.shadowBlur = blocked ? 8 * scale : 14 * scale;
       ctx.stroke();
       ctx.shadowBlur = 0;
 
       traceCurve(route.curve);
-      ctx.strokeStyle = "rgba(127, 237, 183, 0.42)";
+      ctx.strokeStyle = blocked
+        ? "rgba(230, 126, 91, 0.44)"
+        : "rgba(127, 237, 183, 0.42)";
       ctx.lineWidth = Math.max(1.5, 2.4 * scale);
       ctx.stroke();
 
@@ -971,6 +1089,127 @@
       ctx.strokeStyle = "rgba(39, 117, 93, 0.19)";
       ctx.lineWidth = Math.max(2.5, 5 * scale);
       ctx.stroke();
+    });
+  }
+
+  function drawDormantSpores() {
+    const { width, height, hoveredHazard, elapsedTime } = state;
+    const scale = Math.min(width / 1000, height / 650);
+    const dimension = Math.min(width, height);
+
+    state.dormantSpores.forEach((spore, index) => {
+      const x = spore.x * width;
+      const y = spore.y * height;
+      const interactionRadius = spore.interactionRadius * dimension;
+      const bodyRadius = Math.max(6, 11 * scale);
+      const hovered = index === hoveredHazard;
+      const pulse = spore.active
+        ? 1 + Math.sin(elapsedTime * 7 + index) * 0.12
+        : 1 + Math.sin(elapsedTime * 1.2 + index) * 0.035;
+
+      const [x1, y1, cx1, cy1, cx2, cy2, x2, y2] = spore.branch;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x1 * width, y1 * height);
+      ctx.bezierCurveTo(cx1 * width, cy1 * height, cx2 * width, cy2 * height, x2 * width, y2 * height);
+      ctx.strokeStyle = "rgba(3, 11, 12, 0.8)";
+      ctx.lineWidth = Math.max(8, 15 * scale);
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x1 * width, y1 * height);
+      ctx.bezierCurveTo(cx1 * width, cy1 * height, cx2 * width, cy2 * height, x2 * width, y2 * height);
+      ctx.strokeStyle = spore.active
+        ? "rgba(213, 87, 61, 0.7)"
+        : "rgba(149, 125, 77, 0.48)";
+      ctx.lineWidth = Math.max(2, 4 * scale);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(x, y, interactionRadius * (spore.active ? pulse : 1), 0, Math.PI * 2);
+      ctx.fillStyle = spore.active
+        ? "rgba(232, 74, 51, 0.14)"
+        : "rgba(170, 139, 76, 0.055)";
+      ctx.fill();
+      ctx.strokeStyle = spore.active
+        ? "rgba(255, 117, 78, 0.94)"
+        : hovered
+          ? "rgba(229, 194, 123, 0.86)"
+          : "rgba(177, 151, 98, 0.52)";
+      ctx.lineWidth = spore.active || hovered ? 1.8 : 1.1;
+      ctx.setLineDash(spore.active ? [3 * scale, 3 * scale] : [2 * scale, 5 * scale]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (spore.active) {
+        for (let ray = 0; ray < 8; ray++) {
+          const angle = (ray / 8) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(
+            x + Math.cos(angle) * bodyRadius * 1.15,
+            y + Math.sin(angle) * bodyRadius * 1.15
+          );
+          ctx.lineTo(
+            x + Math.cos(angle) * bodyRadius * 1.65 * pulse,
+            y + Math.sin(angle) * bodyRadius * 1.65 * pulse
+          );
+          ctx.strokeStyle = "rgba(255, 103, 74, 0.86)";
+          ctx.lineWidth = Math.max(1, 1.5 * scale);
+          ctx.stroke();
+        }
+      }
+
+      const sporeGradient = ctx.createRadialGradient(
+        x - bodyRadius * 0.28,
+        y - bodyRadius * 0.32,
+        1,
+        x,
+        y,
+        bodyRadius * 1.25
+      );
+      sporeGradient.addColorStop(0, spore.active ? "#ffb08a" : "#a8905b");
+      sporeGradient.addColorStop(0.42, spore.active ? "#b84738" : "#62553b");
+      sporeGradient.addColorStop(1, spore.active ? "#421e24" : "#252c25");
+      ctx.beginPath();
+      ctx.ellipse(x, y, bodyRadius * 0.74, bodyRadius, -0.24, 0, Math.PI * 2);
+      ctx.fillStyle = sporeGradient;
+      ctx.shadowColor = spore.active ? "#ff654f" : "#bfa15f";
+      ctx.shadowBlur = spore.active ? 18 * scale : hovered ? 10 * scale : 4 * scale;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = spore.active
+        ? "rgba(255, 185, 145, 0.88)"
+        : "rgba(205, 180, 119, 0.6)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      if (spore.active) {
+        ctx.beginPath();
+        ctx.moveTo(x - bodyRadius * 0.28, y - bodyRadius * 0.28);
+        ctx.lineTo(x + bodyRadius * 0.28, y + bodyRadius * 0.28);
+        ctx.moveTo(x + bodyRadius * 0.28, y - bodyRadius * 0.28);
+        ctx.lineTo(x - bodyRadius * 0.28, y + bodyRadius * 0.28);
+        ctx.strokeStyle = "rgba(255, 218, 193, 0.92)";
+        ctx.lineWidth = Math.max(1, 1.5 * scale);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(x, y, bodyRadius * 0.2, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(224, 206, 156, 0.8)";
+        ctx.fill();
+      }
+
+      ctx.fillStyle = spore.active ? "#ffb29a" : "#c1b184";
+      ctx.font = `600 ${Math.max(8, 9 * scale)}px system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(
+        spore.active ? "BLOCKED" : "DORMANT",
+        x,
+        y - interactionRadius - 5 * scale
+      );
+      ctx.restore();
     });
   }
 
@@ -1055,7 +1294,9 @@
       const y = node.y * height;
       const isFocused = index === hoveredNode || index === selectedNode;
       const isConnected = hyphaeRoutes.some((route, routeIndex) =>
-        state.connectedRoutes.has(routeIndex) && (route.from === index || route.to === index)
+        state.connectedRoutes.has(routeIndex) &&
+        !isRouteBlocked(routeIndex) &&
+        (route.from === index || route.to === index)
       );
       const pulse = 1 + Math.sin(elapsedTime * 2 + index) * 0.08;
       const outerRadius = (isFocused ? 31 : 25) * scale * pulse;
@@ -1152,6 +1393,7 @@
     drawGroveSoilAndRoots();
     drawConstellationAlignment();
     drawHyphaeNetwork();
+    drawDormantSpores();
     drawGroveDecorations();
     drawSporeNodes();
   }

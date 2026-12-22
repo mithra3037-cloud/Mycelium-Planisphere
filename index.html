@@ -10,7 +10,7 @@
   <div id="app">
     <canvas
       id="gameCanvas"
-      aria-label="Fungal grove puzzle board. Select one glowing spore, then another to grow a connected route. Press 1 through 4."
+      aria-label="Fungal grove puzzle board. Select spores to connect routes. Active red spore barriers block pathways and cycle over time. Press 1 through 4."
       tabindex="0"
     ></canvas>
     <main id="uiLayer">
@@ -63,7 +63,7 @@
             <h2 id="constellationHeading">Match these patterns</h2>
             <span id="constellationProgress" class="constellation-progress">0/3 complete</span>
           </div>
-          <p class="constellation-instructions">Connect all four spores, then align each pattern.</p>
+          <p class="constellation-instructions">Connect each spore pair, then align its pattern.</p>
           <div id="constellationTargetList" class="constellation-target-list"></div>
         </section>
         <div class="game-panel" aria-live="polite">
