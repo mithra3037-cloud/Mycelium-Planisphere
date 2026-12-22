@@ -4,10 +4,29 @@
   // Canvas & rendering context
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
+  const titleScreen = document.getElementById("titleScreen");
+  const gameScreen = document.getElementById("gameScreen");
+  const levelTitle = document.getElementById("levelTitle");
+  const levelDescription = document.getElementById("levelDescription");
+  const levelObjective = document.getElementById("levelObjective");
+
+  const levels = {
+    1: {
+      title: "Level 1 — Forest Floor",
+      description: "Guide the first fungal threads through the woodland.",
+      objective: "Objective: connect the scattered spores",
+    },
+    2: {
+      title: "Level 2 — Deep Roots",
+      description: "Weave a path through the roots to reach the hidden growth.",
+      objective: "Objective: find a route to the heartwood",
+    },
+  };
 
   // Basic game state variables
   const state = {
-    mode: "playing", // "title" | "playing" | "paused"
+    mode: "title", // "title" | "playing" | "paused"
+    currentLevel: 1,
     running: true,
     width: 0,
     height: 0,
@@ -53,6 +72,18 @@
   function bindEvents() {
     window.addEventListener("resize", resizeCanvas);
 
+    document.getElementById("startGameButton").addEventListener("click", () => {
+      startLevel(1);
+    });
+
+    document.querySelectorAll("[data-level]").forEach((button) => {
+      button.addEventListener("click", () => {
+        startLevel(Number(button.dataset.level));
+      });
+    });
+
+    document.getElementById("backToMenuButton").addEventListener("click", showTitleScreen);
+
     canvas.addEventListener("pointermove", (event) => {
       const rect = canvas.getBoundingClientRect();
       state.pointer.x = event.clientX - rect.left;
@@ -63,6 +94,29 @@
     canvas.addEventListener("pointerleave", () => {
       state.pointer.active = false;
     });
+  }
+
+  function startLevel(levelNumber) {
+    const level = levels[levelNumber];
+    if (!level) {
+      throw new Error(`Unknown level: ${levelNumber}`);
+    }
+
+    state.currentLevel = levelNumber;
+    state.mode = "playing";
+    levelTitle.textContent = level.title;
+    levelDescription.textContent = level.description;
+    levelObjective.textContent = level.objective;
+    titleScreen.hidden = true;
+    gameScreen.hidden = false;
+    document.getElementById("backToMenuButton").focus();
+  }
+
+  function showTitleScreen() {
+    state.mode = "title";
+    gameScreen.hidden = true;
+    titleScreen.hidden = false;
+    document.getElementById("startGameButton").focus();
   }
 
   /**
@@ -180,12 +234,14 @@
    * Draw minimal title and status overlay on the canvas.
    */
   function drawHUD() {
+    if (state.mode !== "playing") return;
+
     ctx.save();
     ctx.fillStyle = "rgba(216, 243, 220, 0.85)";
     ctx.font = "600 18px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillText("Mycelium Planisphere", 20, 18);
+    ctx.fillText(levels[state.currentLevel].title, 20, 18);
 
     ctx.fillStyle = "rgba(166, 244, 212, 0.45)";
     ctx.font = "400 12px system-ui, -apple-system, sans-serif";
