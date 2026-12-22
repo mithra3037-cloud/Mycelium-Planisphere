@@ -45,7 +45,6 @@
     elapsedTime: 0,
     deltaTime: 0,
     lastTimestamp: 0,
-    rotationAngle: 0,
     fps: 60,
     hoveredNode: -1,
     selectedNode: -1,
@@ -55,6 +54,204 @@
       active: false,
     },
   };
+
+  class PlanisphereComponent {
+    constructor({ x = 0.5, y = 0.5, radius, rotation = 0, rotationSpeed = 0 }) {
+      this.x = x;
+      this.y = y;
+      this.radius = radius;
+      this.rotation = rotation;
+      this.rotationSpeed = rotationSpeed;
+    }
+
+    update(dt) {
+      this.rotation = (this.rotation + this.rotationSpeed * dt) % (Math.PI * 2);
+    }
+
+    withTransform(ctx, width, height, draw) {
+      ctx.save();
+      try {
+        ctx.translate(this.x * width, this.y * height);
+        ctx.rotate(this.rotation);
+        draw(this.radius * Math.min(width, height));
+      } finally {
+        ctx.restore();
+      }
+    }
+  }
+
+  class CircularPlanisphereArray extends PlanisphereComponent {
+    constructor({ rings, tickCount, majorEvery, ...options }) {
+      super(options);
+      this.rings = rings;
+      this.tickCount = tickCount;
+      this.majorEvery = majorEvery;
+    }
+
+    draw(ctx, width, height) {
+      this.withTransform(ctx, width, height, (radius) => {
+        ctx.strokeStyle = "rgba(147, 224, 190, 0.22)";
+        ctx.lineWidth = 1;
+        this.rings.forEach((ring) => {
+          ctx.beginPath();
+          ctx.arc(0, 0, radius * ring, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+
+        for (let index = 0; index < this.tickCount; index++) {
+          const angle = (index / this.tickCount) * Math.PI * 2;
+          const major = index % this.majorEvery === 0;
+          const innerRadius = radius - (major ? 9 : 4);
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(angle) * innerRadius, Math.sin(angle) * innerRadius);
+          ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+          ctx.strokeStyle = major
+            ? "rgba(179, 244, 211, 0.38)"
+            : "rgba(143, 219, 183, 0.19)";
+          ctx.lineWidth = major ? 1.3 : 0.8;
+          ctx.stroke();
+        }
+      });
+    }
+  }
+
+  class StarWheelMask extends PlanisphereComponent {
+    constructor({ windows, ...options }) {
+      super(options);
+      this.windows = windows;
+    }
+
+    draw(ctx, width, height) {
+      this.withTransform(ctx, width, height, (radius) => {
+        this.windows.forEach((window) => {
+          ctx.beginPath();
+          ctx.arc(0, 0, radius * window.outer, window.start, window.end);
+          ctx.arc(0, 0, radius * window.inner, window.end, window.start, true);
+          ctx.closePath();
+          ctx.fillStyle = "rgba(20, 60, 53, 0.16)";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(149, 232, 194, 0.2)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        });
+      });
+    }
+  }
+
+  class ConstellationMarker extends PlanisphereComponent {
+    constructor({ constellations, ...options }) {
+      super(options);
+      this.constellations = constellations;
+    }
+
+    draw(ctx, width, height) {
+      this.withTransform(ctx, width, height, (radius) => {
+        this.constellations.forEach((constellation) => {
+          ctx.beginPath();
+          constellation.forEach(([x, y], index) => {
+            const pointX = x * radius;
+            const pointY = y * radius;
+            if (index === 0) {
+              ctx.moveTo(pointX, pointY);
+            } else {
+              ctx.lineTo(pointX, pointY);
+            }
+          });
+          ctx.strokeStyle = "rgba(183, 245, 212, 0.38)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          constellation.forEach(([x, y], index) => {
+            const pointX = x * radius;
+            const pointY = y * radius;
+            const starRadius = index === 0 ? 3.5 : 2.5;
+            ctx.beginPath();
+            ctx.arc(pointX, pointY, starRadius, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(213, 255, 228, 0.82)";
+            ctx.shadowColor = "#8ce8b8";
+            ctx.shadowBlur = 7;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          });
+        });
+      });
+    }
+  }
+
+  class StarPositionIndicator extends PlanisphereComponent {
+    draw(ctx, width, height) {
+      this.withTransform(ctx, width, height, (radius) => {
+        const position = radius * 0.96;
+        ctx.beginPath();
+        ctx.moveTo(radius * 0.78, 0);
+        ctx.lineTo(radius * 1.04, 0);
+        ctx.strokeStyle = "rgba(191, 255, 218, 0.7)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(position + 7, 0);
+        ctx.lineTo(position, 4);
+        ctx.lineTo(position - 7, 0);
+        ctx.lineTo(position, -4);
+        ctx.closePath();
+        ctx.fillStyle = "#caffdf";
+        ctx.shadowColor = "#83eeb1";
+        ctx.shadowBlur = 10;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      });
+    }
+  }
+
+  const planisphereComponents = [
+    new StarWheelMask({
+      radius: 0.36,
+      rotationSpeed: 0.018,
+      windows: [
+        { inner: 0.48, outer: 0.94, start: -2.5, end: -1.95 },
+        { inner: 0.48, outer: 0.94, start: 0.15, end: 0.72 },
+        { inner: 0.48, outer: 0.94, start: 2.3, end: 2.75 },
+      ],
+    }),
+    new CircularPlanisphereArray({
+      radius: 0.36,
+      rings: [0.52, 0.78, 1],
+      tickCount: 48,
+      majorEvery: 4,
+      rotationSpeed: 0.012,
+    }),
+    new CircularPlanisphereArray({
+      radius: 0.22,
+      rings: [0.52, 1],
+      tickCount: 24,
+      majorEvery: 3,
+      rotationSpeed: -0.02,
+    }),
+    new ConstellationMarker({
+      radius: 0.32,
+      rotationSpeed: -0.009,
+      constellations: [
+        [[-0.72, -0.1], [-0.42, -0.32], [-0.16, -0.26], [0.08, -0.51]],
+        [[0.38, 0.16], [0.61, 0.31], [0.48, 0.58], [0.73, 0.7]],
+      ],
+    }),
+    new StarPositionIndicator({
+      radius: 0.36,
+      rotation: -Math.PI / 2,
+      rotationSpeed: 0.11,
+    }),
+    new StarPositionIndicator({
+      radius: 0.36,
+      rotation: 0.55,
+      rotationSpeed: -0.075,
+    }),
+    new StarPositionIndicator({
+      radius: 0.36,
+      rotation: 2.45,
+      rotationSpeed: 0.045,
+    }),
+  ];
 
   /**
    * Initialize and resize the canvas to match the viewport and device pixel ratio.
@@ -168,7 +365,7 @@
    */
   function update(dt) {
     state.elapsedTime += dt;
-    state.rotationAngle += dt * 0.08; // Gentle planisphere rotation
+    planisphereComponents.forEach((component) => component.update(dt));
     if (dt > 0) {
       const instantFps = 1 / dt;
       state.fps = state.fps * 0.9 + instantFps * 0.1;
@@ -415,6 +612,7 @@
 
   function drawFungalGrove() {
     drawGroveBackground();
+    drawPlanisphereComponents();
     drawGroveSoilAndRoots();
     drawHyphaeNetwork();
     drawGroveDecorations();
@@ -424,48 +622,10 @@
   /**
    * Draw the circular planisphere frame and faint degree ticks.
    */
-  function drawPlanisphereFrame() {
-    const { centerX, centerY, radius, rotationAngle } = state;
-
-    ctx.save();
-    ctx.translate(centerX, centerY);
-    ctx.rotate(rotationAngle);
-
-    // Outer boundary ring
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(122, 229, 191, 0.35)";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Inner guide ring
-    ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.65, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(122, 229, 191, 0.14)";
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 8]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Degree tick marks around the rim
-    const tickCount = 36;
-    for (let i = 0; i < tickCount; i++) {
-      const angle = (i / tickCount) * Math.PI * 2;
-      const isMajor = i % 3 === 0;
-      const innerR = radius - (isMajor ? 10 : 5);
-      const outerR = radius;
-
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(angle) * innerR, Math.sin(angle) * innerR);
-      ctx.lineTo(Math.cos(angle) * outerR, Math.sin(angle) * outerR);
-      ctx.strokeStyle = isMajor
-        ? "rgba(166, 244, 212, 0.45)"
-        : "rgba(166, 244, 212, 0.18)";
-      ctx.lineWidth = isMajor ? 1.5 : 1;
-      ctx.stroke();
-    }
-
-    ctx.restore();
+  function drawPlanisphereComponents() {
+    planisphereComponents.forEach((component) => {
+      component.draw(ctx, state.width, state.height);
+    });
   }
 
   /**
@@ -526,7 +686,7 @@
       drawFungalGrove();
     } else {
       drawBackground();
-      drawPlanisphereFrame();
+      drawPlanisphereComponents();
       drawCenterCore();
     }
     drawHUD();
