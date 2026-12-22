@@ -11,6 +11,11 @@
   const levelObjective = document.getElementById("levelObjective");
   const interactionStatus = document.getElementById("interactionStatus");
   const portalStatus = document.getElementById("portalStatus");
+  const moveBudgetStatus = document.getElementById("moveBudgetStatus");
+  const spinButtons = [
+    document.getElementById("spinLeftButton"),
+    document.getElementById("spinRightButton"),
+  ];
 
   const sporeNodes = [
     { x: 0.2, y: 0.52 },
@@ -146,6 +151,8 @@
     wheelAngle: 0,
     spinDirection: 0,
     spinVelocity: 0,
+    totalMoves: 12,
+    remainingMoves: 12,
     completedConstellations: new Set(),
     portalState: "inactive",
     portalActivatedAt: 0,
@@ -411,6 +418,7 @@
     window.addEventListener("keydown", (event) => {
       if (state.mode !== "playing" || !spinKeyDirections[event.code]) return;
       event.preventDefault();
+      if (!useMove()) return;
       pressedSpinKeys.add(event.code);
       updateSpinDirection();
     });
@@ -668,12 +676,47 @@
     state.spinDirection = Math.max(-1, Math.min(1, direction));
   }
 
+  function updateMoveBudgetDisplay() {
+    const { remainingMoves, totalMoves } = state;
+    moveBudgetStatus.textContent = `${remainingMoves} / ${totalMoves} moves`;
+    moveBudgetStatus.setAttribute(
+      "aria-label",
+      `${remainingMoves} of ${totalMoves} moves remaining`
+    );
+    moveBudgetStatus.dataset.state = remainingMoves === 0 ? "empty" : "available";
+    spinButtons.forEach((button) => {
+      button.disabled = remainingMoves === 0;
+    });
+  }
+
+  function ensureMovesAvailable() {
+    if (state.remainingMoves === 0) {
+      interactionStatus.textContent =
+        "No moves remaining. Return to level select to try again.";
+      return false;
+    }
+    return true;
+  }
+
+  function useMove() {
+    if (!ensureMovesAvailable()) return false;
+    state.remainingMoves--;
+    updateMoveBudgetDisplay();
+    if (state.remainingMoves === 0) {
+      pressedSpinKeys.clear();
+      state.spinDirection = 0;
+    }
+    return true;
+  }
+
   function spinStarWheel(direction) {
-    if (state.mode !== "playing") return;
+    if (state.mode !== "playing" || !useMove()) return;
     state.spinVelocity = Math.max(-3.5, Math.min(3.5, state.spinVelocity + direction * 2.2));
   }
 
   function selectSporeNode(nodeIndex) {
+    if (!ensureMovesAvailable()) return;
+
     if (state.selectedNode < 0) {
       state.selectedNode = nodeIndex;
       interactionStatus.textContent = `Spore node ${nodeIndex + 1} selected. Choose another node to grow the hyphae.`;
@@ -758,6 +801,8 @@
 
     state.currentLevel = levelNumber;
     state.mode = "playing";
+    state.remainingMoves = state.totalMoves;
+    updateMoveBudgetDisplay();
     state.selectedNode = -1;
     state.connectedRoutes.clear();
     resetDormantSpores();
@@ -1497,6 +1542,7 @@
    */
   function init() {
     renderConstellationTargets();
+    updateMoveBudgetDisplay();
     resizeCanvas();
     bindEvents();
     requestAnimationFrame(gameLoop);

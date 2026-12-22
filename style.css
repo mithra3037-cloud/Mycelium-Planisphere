@@ -420,6 +420,17 @@ h1 span {
   font-size: 0.68rem;
 }
 
+.move-budget {
+  color: #d4c68f;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.move-budget[data-state="empty"] {
+  color: #ffad8a;
+}
+
 .spin-button {
   width: 36px;
   height: 36px;
@@ -441,6 +452,16 @@ h1 span {
 .spin-button:focus-visible {
   outline: 2px solid #bcf6d1;
   outline-offset: 3px;
+}
+
+.spin-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.spin-button:disabled:hover {
+  border-color: rgba(156, 226, 197, 0.25);
+  background: rgba(13, 28, 28, 0.75);
 }
 
 @media (max-width: 600px) {
