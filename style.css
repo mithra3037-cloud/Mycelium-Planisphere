@@ -246,6 +246,62 @@ h1 span {
   line-height: 1.45;
 }
 
+.constellation-objectives {
+  position: absolute;
+  top: 76px;
+  left: 24px;
+  width: min(290px, calc(100vw - 48px));
+  padding: 10px;
+  border: 1px solid rgba(156, 226, 197, 0.2);
+  border-radius: 12px;
+  background: rgba(7, 15, 19, 0.82);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(14px);
+  pointer-events: auto;
+}
+
+.constellation-heading h2 {
+  font-size: 0.76rem;
+}
+
+.constellation-heading p {
+  margin-top: 3px;
+  color: #91a99a;
+  font-size: 0.68rem;
+}
+
+.constellation-target-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.constellation-target {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  gap: 2px;
+  padding: 5px 3px 4px;
+  border: 1px solid rgba(156, 226, 197, 0.12);
+  border-radius: 8px;
+  background: rgba(22, 39, 39, 0.58);
+}
+
+.constellation-target svg {
+  display: block;
+  width: 100%;
+  max-width: 72px;
+  height: 38px;
+  overflow: visible;
+}
+
+.constellation-name {
+  color: #c7ded0;
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+
 .spin-controls {
   position: absolute;
   bottom: 24px;
@@ -326,6 +382,13 @@ h1 span {
   .game-screen {
     place-items: start center;
     padding: 12px;
+  }
+
+  .constellation-objectives {
+    top: auto;
+    bottom: 82px;
+    left: 12px;
+    width: min(290px, calc(100vw - 24px));
   }
 
   .spin-controls {

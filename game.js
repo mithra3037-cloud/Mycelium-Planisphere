@@ -24,6 +24,46 @@
     { from: 2, to: 3, curve: [0.56, 0.65, 0.65, 0.72, 0.72, 0.82, 0.82, 0.82] },
   ];
 
+  const constellationTargets = [
+    {
+      name: "The Arc",
+      color: "#a7f2c4",
+      stars: [
+        { x: 0.08, y: 0.74 },
+        { x: 0.28, y: 0.36 },
+        { x: 0.5, y: 0.16 },
+        { x: 0.72, y: 0.36 },
+        { x: 0.92, y: 0.74 },
+      ],
+      connections: [[0, 1], [1, 2], [2, 3], [3, 4]],
+    },
+    {
+      name: "The Crown",
+      color: "#b6e7ff",
+      stars: [
+        { x: 0.08, y: 0.72 },
+        { x: 0.28, y: 0.32 },
+        { x: 0.5, y: 0.62 },
+        { x: 0.72, y: 0.24 },
+        { x: 0.92, y: 0.68 },
+      ],
+      connections: [[0, 1], [1, 2], [2, 3], [3, 4], [1, 3]],
+    },
+    {
+      name: "The Root",
+      color: "#d2c1ff",
+      stars: [
+        { x: 0.12, y: 0.2 },
+        { x: 0.4, y: 0.34 },
+        { x: 0.65, y: 0.18 },
+        { x: 0.88, y: 0.42 },
+        { x: 0.44, y: 0.64 },
+        { x: 0.44, y: 0.9 },
+      ],
+      connections: [[0, 1], [1, 2], [2, 3], [1, 4], [4, 5]],
+    },
+  ];
+
   const decorativeHyphae = [
     [0.4, 0.38, 0.37, 0.27, 0.27, 0.25, 0.22, 0.2],
     [0.56, 0.65, 0.52, 0.8, 0.4, 0.82, 0.35, 0.91],
@@ -359,6 +399,63 @@
       state.pointer.active = false;
       state.hoveredNode = -1;
       canvas.style.cursor = "crosshair";
+    });
+  }
+
+  function renderConstellationTargets() {
+    const targetList = document.getElementById("constellationTargetList");
+    const svgNamespace = "http://www.w3.org/2000/svg";
+
+    constellationTargets.forEach((target) => {
+      const card = document.createElement("article");
+      card.className = "constellation-target";
+
+      const diagram = document.createElementNS(svgNamespace, "svg");
+      diagram.setAttribute("viewBox", "0 0 100 72");
+      diagram.setAttribute("aria-hidden", "true");
+      diagram.setAttribute("focusable", "false");
+
+      target.connections.forEach(([fromIndex, toIndex]) => {
+        const from = target.stars[fromIndex];
+        const to = target.stars[toIndex];
+        const line = document.createElementNS(svgNamespace, "line");
+        line.setAttribute("x1", String(8 + from.x * 84));
+        line.setAttribute("y1", String(7 + from.y * 58));
+        line.setAttribute("x2", String(8 + to.x * 84));
+        line.setAttribute("y2", String(7 + to.y * 58));
+        line.setAttribute("stroke", target.color);
+        line.setAttribute("stroke-opacity", "0.58");
+        line.setAttribute("stroke-width", "1.8");
+        line.setAttribute("stroke-linecap", "round");
+        diagram.append(line);
+      });
+
+      target.stars.forEach((star, index) => {
+        const x = 8 + star.x * 84;
+        const y = 7 + star.y * 58;
+        const halo = document.createElementNS(svgNamespace, "circle");
+        halo.setAttribute("cx", String(x));
+        halo.setAttribute("cy", String(y));
+        halo.setAttribute("r", index === 0 ? "5.5" : "4.5");
+        halo.setAttribute("fill", target.color);
+        halo.setAttribute("fill-opacity", "0.2");
+        diagram.append(halo);
+
+        const starPoint = document.createElementNS(svgNamespace, "circle");
+        starPoint.setAttribute("cx", String(x));
+        starPoint.setAttribute("cy", String(y));
+        starPoint.setAttribute("r", index === 0 ? "2.4" : "1.8");
+        starPoint.setAttribute("fill", "#effff4");
+        starPoint.setAttribute("stroke", target.color);
+        starPoint.setAttribute("stroke-width", "1");
+        diagram.append(starPoint);
+      });
+
+      const name = document.createElement("span");
+      name.className = "constellation-name";
+      name.textContent = target.name;
+      card.append(diagram, name);
+      targetList.append(card);
     });
   }
 
@@ -892,6 +989,7 @@
    * Initialize the application and start the game loop.
    */
   function init() {
+    renderConstellationTargets();
     resizeCanvas();
     bindEvents();
     requestAnimationFrame(gameLoop);
