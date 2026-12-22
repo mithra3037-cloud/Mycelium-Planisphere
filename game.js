@@ -11,6 +11,7 @@
   const levelObjective = document.getElementById("levelObjective");
   const interactionStatus = document.getElementById("interactionStatus");
   const portalStatus = document.getElementById("portalStatus");
+  const levelCompletionStatus = document.getElementById("levelCompletionStatus");
   const tutorialGuide = document.getElementById("tutorialGuide");
   const tutorialStepLabel = document.getElementById("tutorialStepLabel");
   const tutorialInstruction = document.getElementById("tutorialInstruction");
@@ -159,6 +160,7 @@
     remainingMoves: 12,
     tutorialHasRotated: false,
     completedConstellations: new Set(),
+    levelComplete: false,
     portalState: "inactive",
     portalActivatedAt: 0,
     fps: 60,
@@ -639,8 +641,14 @@
     if (completedCount === constellationTargets.length && state.portalState === "inactive") {
       state.portalState = "activated";
       state.portalActivatedAt = state.elapsedTime;
+      state.levelComplete = true;
       portalStatus.dataset.state = state.portalState;
       portalStatus.textContent = "Sky portal activated!";
+      levelCompletionStatus.hidden = false;
+      levelCompletionStatus.textContent =
+        `Level ${state.currentLevel} complete! All three constellations are aligned.`;
+      interactionStatus.textContent =
+        `Level ${state.currentLevel} complete. The sky portal is open.`;
     }
   }
 
@@ -866,10 +874,13 @@
     state.connectedRoutes.clear();
     resetDormantSpores();
     state.completedConstellations.clear();
+    state.levelComplete = false;
     state.portalState = "inactive";
     state.portalActivatedAt = 0;
     portalStatus.dataset.state = state.portalState;
     portalStatus.textContent = "Sky portal dormant";
+    levelCompletionStatus.hidden = true;
+    levelCompletionStatus.textContent = "";
     pressedSpinKeys.clear();
     state.spinDirection = 0;
     state.spinVelocity = 0;
