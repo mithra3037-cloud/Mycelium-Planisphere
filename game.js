@@ -9,6 +9,14 @@
   const levelTitle = document.getElementById("levelTitle");
   const levelDescription = document.getElementById("levelDescription");
   const levelObjective = document.getElementById("levelObjective");
+  const interactionStatus = document.getElementById("interactionStatus");
+
+  const sporeNodes = [
+    { x: 0.2, y: 0.52 },
+    { x: 0.4, y: 0.38 },
+    { x: 0.56, y: 0.65 },
+    { x: 0.82, y: 0.82 },
+  ];
 
   const levels = {
     1: {
@@ -39,6 +47,8 @@
     lastTimestamp: 0,
     rotationAngle: 0,
     fps: 60,
+    hoveredNode: -1,
+    selectedNode: -1,
     pointer: {
       x: 0,
       y: 0,
@@ -89,11 +99,42 @@
       state.pointer.x = event.clientX - rect.left;
       state.pointer.y = event.clientY - rect.top;
       state.pointer.active = true;
+      state.hoveredNode = findSporeNode(state.pointer.x, state.pointer.y);
+      canvas.style.cursor = state.hoveredNode >= 0 ? "pointer" : "crosshair";
+    });
+
+    canvas.addEventListener("pointerdown", (event) => {
+      if (state.mode !== "playing") return;
+      const rect = canvas.getBoundingClientRect();
+      const nodeIndex = findSporeNode(event.clientX - rect.left, event.clientY - rect.top);
+      if (nodeIndex >= 0) selectSporeNode(nodeIndex);
+    });
+
+    canvas.addEventListener("keydown", (event) => {
+      if (state.mode !== "playing" || !/^[1-4]$/.test(event.key)) return;
+      event.preventDefault();
+      selectSporeNode(Number(event.key) - 1);
     });
 
     canvas.addEventListener("pointerleave", () => {
       state.pointer.active = false;
+      state.hoveredNode = -1;
+      canvas.style.cursor = "crosshair";
     });
+  }
+
+  function findSporeNode(x, y) {
+    const hitRadius = Math.max(24, Math.min(state.width, state.height) * 0.045);
+    return sporeNodes.findIndex((node) => {
+      const dx = x - node.x * state.width;
+      const dy = y - node.y * state.height;
+      return dx * dx + dy * dy <= hitRadius * hitRadius;
+    });
+  }
+
+  function selectSporeNode(nodeIndex) {
+    state.selectedNode = nodeIndex;
+    interactionStatus.textContent = `Spore node ${nodeIndex + 1} selected.`;
   }
 
   function startLevel(levelNumber) {
@@ -104,6 +145,8 @@
 
     state.currentLevel = levelNumber;
     state.mode = "playing";
+    state.selectedNode = -1;
+    interactionStatus.textContent = "Select a glowing spore node, or press 1 through 4.";
     levelTitle.textContent = level.title;
     levelDescription.textContent = level.description;
     levelObjective.textContent = level.objective;
@@ -150,6 +193,232 @@
 
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, state.width, state.height);
+  }
+
+  function drawGroveBackground() {
+    const { width, height } = state;
+    const ground = ctx.createLinearGradient(0, 0, 0, height);
+    ground.addColorStop(0, "#15201d");
+    ground.addColorStop(0.35, "#0a1717");
+    ground.addColorStop(1, "#071012");
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, 0, width, height);
+
+    const ambientGlow = ctx.createRadialGradient(
+      width * 0.48,
+      height * 0.52,
+      0,
+      width * 0.48,
+      height * 0.52,
+      Math.max(width, height) * 0.62
+    );
+    ambientGlow.addColorStop(0, "rgba(40, 111, 91, 0.18)");
+    ambientGlow.addColorStop(1, "rgba(4, 10, 12, 0)");
+    ctx.fillStyle = ambientGlow;
+    ctx.fillRect(0, 0, width, height);
+  }
+
+  function drawGroveSoilAndRoots() {
+    const { width, height } = state;
+    const scale = Math.min(width / 1000, height / 650);
+
+    ctx.save();
+    ctx.fillStyle = "rgba(34, 39, 29, 0.83)";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(width, 0);
+    ctx.lineTo(width, height * 0.1);
+    ctx.bezierCurveTo(width * 0.76, height * 0.16, width * 0.35, height * 0.07, 0, height * 0.15);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(0, height * 0.1);
+    ctx.bezierCurveTo(width * 0.24, height * 0.19, width * 0.62, height * 0.08, width, height * 0.14);
+    ctx.strokeStyle = "rgba(133, 153, 100, 0.22)";
+    ctx.lineWidth = Math.max(1, 2 * scale);
+    ctx.stroke();
+
+    const roots = [
+      [0.08, 0.08, 0.16, 0.18, 0.1, 0.3, 0.2, 0.38],
+      [0.31, 0.08, 0.28, 0.22, 0.38, 0.24, 0.36, 0.34],
+      [0.68, 0.08, 0.61, 0.2, 0.75, 0.23, 0.72, 0.35],
+      [0.93, 0.09, 0.84, 0.21, 0.9, 0.3, 0.82, 0.37],
+      [0.02, 0.84, 0.12, 0.76, 0.16, 0.88, 0.24, 0.96],
+      [0.98, 0.78, 0.84, 0.82, 0.9, 0.92, 0.79, 1],
+    ];
+    roots.forEach(([x1, y1, cx1, cy1, cx2, cy2, x2, y2], index) => {
+      ctx.beginPath();
+      ctx.moveTo(x1 * width, y1 * height);
+      ctx.bezierCurveTo(cx1 * width, cy1 * height, cx2 * width, cy2 * height, x2 * width, y2 * height);
+      ctx.strokeStyle = index % 2 === 0
+        ? "rgba(94, 112, 73, 0.42)"
+        : "rgba(77, 104, 79, 0.36)";
+      ctx.lineWidth = Math.max(2, (index % 3 === 0 ? 8 : 4) * scale);
+      ctx.lineCap = "round";
+      ctx.stroke();
+    });
+
+    ctx.restore();
+  }
+
+  function drawHyphaeNetwork() {
+    const { width, height } = state;
+    const scale = Math.min(width / 1000, height / 650);
+    const paths = [
+      [0.2, 0.52, 0.28, 0.5, 0.32, 0.4, 0.4, 0.38],
+      [0.4, 0.38, 0.48, 0.31, 0.51, 0.49, 0.56, 0.65],
+      [0.56, 0.65, 0.65, 0.72, 0.72, 0.82, 0.82, 0.82],
+      [0.4, 0.38, 0.37, 0.27, 0.27, 0.25, 0.22, 0.2],
+      [0.56, 0.65, 0.52, 0.8, 0.4, 0.82, 0.35, 0.91],
+      [0.82, 0.82, 0.86, 0.82, 0.91, 0.93, 0.96, 0.92],
+    ];
+
+    paths.forEach(([x1, y1, cx1, cy1, cx2, cy2, x2, y2]) => {
+      ctx.beginPath();
+      ctx.moveTo(x1 * width, y1 * height);
+      ctx.bezierCurveTo(cx1 * width, cy1 * height, cx2 * width, cy2 * height, x2 * width, y2 * height);
+      ctx.strokeStyle = "rgba(3, 11, 12, 0.78)";
+      ctx.lineWidth = Math.max(13, 27 * scale);
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x1 * width, y1 * height);
+      ctx.bezierCurveTo(cx1 * width, cy1 * height, cx2 * width, cy2 * height, x2 * width, y2 * height);
+      ctx.strokeStyle = "rgba(39, 117, 93, 0.28)";
+      ctx.lineWidth = Math.max(5, 11 * scale);
+      ctx.shadowColor = "rgba(84, 233, 168, 0.58)";
+      ctx.shadowBlur = 14 * scale;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      ctx.beginPath();
+      ctx.moveTo(x1 * width, y1 * height);
+      ctx.bezierCurveTo(cx1 * width, cy1 * height, cx2 * width, cy2 * height, x2 * width, y2 * height);
+      ctx.strokeStyle = "rgba(127, 237, 183, 0.42)";
+      ctx.lineWidth = Math.max(1.5, 2.4 * scale);
+      ctx.stroke();
+    });
+  }
+
+  function drawMushroom(x, y, size, hue, phase = 0) {
+    const { width, height, elapsedTime } = state;
+    const scale = Math.min(width / 1000, height / 650);
+    const xPos = x * width;
+    const yPos = y * height;
+    const stemHeight = size * 1.7 * scale;
+    const pulse = 0.92 + Math.sin(elapsedTime * 1.4 + phase) * 0.08;
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(165, 211, 172, 0.5)";
+    ctx.lineWidth = Math.max(2, size * 0.18 * scale);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(xPos, yPos);
+    ctx.quadraticCurveTo(xPos - size * 0.15 * scale, yPos - stemHeight * 0.55, xPos, yPos - stemHeight);
+    ctx.stroke();
+
+    ctx.shadowColor = hue;
+    ctx.shadowBlur = size * 1.4 * scale * pulse;
+    ctx.fillStyle = hue;
+    ctx.beginPath();
+    ctx.ellipse(xPos, yPos - stemHeight, size * scale * pulse, size * 0.48 * scale * pulse, 0, Math.PI, 0);
+    ctx.lineTo(xPos + size * scale * pulse, yPos - stemHeight);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawGroveDecorations() {
+    const { width, height } = state;
+    const scale = Math.min(width / 1000, height / 650);
+
+    [
+      [0.08, 0.47, 16, "#73d6a0", 0.2],
+      [0.92, 0.41, 21, "#8de7bd", 1.3],
+      [0.12, 0.76, 12, "#66c9aa", 2.1],
+      [0.93, 0.94, 17, "#8ecb91", 0.8],
+      [0.31, 0.19, 9, "#6dc8a5", 1.7],
+      [0.7, 0.24, 11, "#89d9ad", 2.8],
+    ].forEach(([x, y, size, hue, phase]) => drawMushroom(x, y, size, hue, phase));
+
+    const motes = [
+      [0.12, 0.31], [0.29, 0.7], [0.34, 0.56], [0.49, 0.2],
+      [0.68, 0.83], [0.73, 0.33], [0.9, 0.62], [0.16, 0.9],
+      [0.62, 0.22], [0.84, 0.18], [0.46, 0.9], [0.08, 0.63],
+    ];
+    ctx.save();
+    motes.forEach(([x, y], index) => {
+      const shimmer = 0.45 + 0.35 * Math.sin(state.elapsedTime * 1.8 + index);
+      ctx.beginPath();
+      ctx.arc(x * width, y * height, Math.max(1, 1.7 * scale), 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(173, 243, 186, ${shimmer})`;
+      ctx.fill();
+    });
+
+    const crystalSize = Math.max(5, 11 * scale);
+    [[0.04, 0.61], [0.96, 0.68], [0.27, 0.88], [0.73, 0.91]].forEach(([x, y], index) => {
+      const xPos = x * width;
+      const yPos = y * height;
+      ctx.beginPath();
+      ctx.moveTo(xPos, yPos - crystalSize);
+      ctx.lineTo(xPos + crystalSize * 0.48, yPos);
+      ctx.lineTo(xPos, yPos + crystalSize * 0.8);
+      ctx.lineTo(xPos - crystalSize * 0.48, yPos);
+      ctx.closePath();
+      ctx.fillStyle = index % 2 === 0 ? "rgba(94, 169, 149, 0.58)" : "rgba(119, 158, 120, 0.5)";
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  function drawSporeNodes() {
+    const { width, height, hoveredNode, selectedNode, elapsedTime } = state;
+    const scale = Math.min(width / 1000, height / 650);
+    const nodeRadius = Math.max(8, 10 * scale);
+
+    sporeNodes.forEach((node, index) => {
+      const x = node.x * width;
+      const y = node.y * height;
+      const isFocused = index === hoveredNode || index === selectedNode;
+      const pulse = 1 + Math.sin(elapsedTime * 2 + index) * 0.08;
+      const outerRadius = (isFocused ? 31 : 25) * scale * pulse;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, outerRadius, 0, Math.PI * 2);
+      ctx.fillStyle = isFocused ? "rgba(130, 246, 185, 0.1)" : "rgba(92, 223, 159, 0.045)";
+      ctx.fill();
+      ctx.strokeStyle = isFocused ? "rgba(171, 255, 204, 0.95)" : "rgba(132, 240, 184, 0.72)";
+      ctx.lineWidth = isFocused ? 2 : 1.5;
+      ctx.setLineDash(isFocused ? [] : [3 * scale, 4 * scale]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.shadowColor = "#80f4b6";
+      ctx.shadowBlur = (isFocused ? 22 : 14) * scale;
+      ctx.beginPath();
+      ctx.arc(x, y, nodeRadius * pulse, 0, Math.PI * 2);
+      ctx.fillStyle = isFocused ? "#e1ffe9" : "#a6f4c5";
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = isFocused ? "#d4ffe3" : "rgba(201, 241, 215, 0.78)";
+      ctx.font = `600 ${Math.max(10, 11 * scale)}px system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(index + 1).padStart(2, "0"), x, y + outerRadius + 13 * scale);
+      ctx.restore();
+    });
+  }
+
+  function drawFungalGrove() {
+    drawGroveBackground();
+    drawGroveSoilAndRoots();
+    drawHyphaeNetwork();
+    drawGroveDecorations();
+    drawSporeNodes();
   }
 
   /**
@@ -253,9 +522,13 @@
    * Main render pipeline.
    */
   function render() {
-    drawBackground();
-    drawPlanisphereFrame();
-    drawCenterCore();
+    if (state.mode === "playing") {
+      drawFungalGrove();
+    } else {
+      drawBackground();
+      drawPlanisphereFrame();
+      drawCenterCore();
+    }
     drawHUD();
   }
 

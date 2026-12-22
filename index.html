@@ -8,7 +8,11 @@
 </head>
 <body>
   <div id="app">
-    <canvas id="gameCanvas" aria-hidden="true"></canvas>
+    <canvas
+      id="gameCanvas"
+      aria-label="Fungal grove puzzle board. Select a glowing spore node, or press 1 through 4."
+      tabindex="0"
+    ></canvas>
     <main id="uiLayer">
       <section id="titleScreen" class="screen" aria-labelledby="gameTitle">
         <div class="menu-panel">
@@ -59,6 +63,9 @@
           <h2 id="levelTitle"></h2>
           <p id="levelDescription"></p>
           <p id="levelObjective" class="objective"></p>
+          <p id="interactionStatus" class="interaction-status" aria-live="polite">
+            Select a glowing spore node, or press 1 through 4.
+          </p>
           <button id="backToMenuButton" class="button button-secondary" type="button">
             Back to level select
           </button>
