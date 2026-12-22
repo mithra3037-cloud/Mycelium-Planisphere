@@ -10,6 +10,7 @@
   const levelDescription = document.getElementById("levelDescription");
   const levelObjective = document.getElementById("levelObjective");
   const interactionStatus = document.getElementById("interactionStatus");
+  const portalStatus = document.getElementById("portalStatus");
 
   const sporeNodes = [
     { x: 0.2, y: 0.52 },
@@ -107,6 +108,8 @@
     spinDirection: 0,
     spinVelocity: 0,
     completedConstellations: new Set(),
+    portalState: "inactive",
+    portalActivatedAt: 0,
     fps: 60,
     hoveredNode: -1,
     selectedNode: -1,
@@ -543,6 +546,13 @@
     if (progressElement.textContent !== progress) {
       progressElement.textContent = progress;
     }
+
+    if (completedCount === constellationTargets.length && state.portalState === "inactive") {
+      state.portalState = "activated";
+      state.portalActivatedAt = state.elapsedTime;
+      portalStatus.dataset.state = state.portalState;
+      portalStatus.textContent = "Sky portal activated!";
+    }
   }
 
   function findSporeNode(x, y) {
@@ -644,6 +654,10 @@
     state.selectedNode = -1;
     state.connectedRoutes.clear();
     state.completedConstellations.clear();
+    state.portalState = "inactive";
+    state.portalActivatedAt = 0;
+    portalStatus.dataset.state = state.portalState;
+    portalStatus.textContent = "Sky portal dormant";
     pressedSpinKeys.clear();
     state.spinDirection = 0;
     state.spinVelocity = 0;
@@ -733,6 +747,102 @@
     ambientGlow.addColorStop(1, "rgba(4, 10, 12, 0)");
     ctx.fillStyle = ambientGlow;
     ctx.fillRect(0, 0, width, height);
+  }
+
+  function drawSkyPortal() {
+    const activated = state.portalState === "activated";
+    const portrait = state.width < 600 && state.height > state.width;
+    const centerX = state.centerX;
+    const centerY = state.height * (portrait ? 0.45 : 0.28);
+    const baseRadius = Math.min(state.width, state.height) * (portrait ? 0.082 : 0.1);
+    const age = activated
+      ? state.elapsedTime - state.portalActivatedAt
+      : state.elapsedTime * 0.3;
+    const pulse = activated
+      ? 0.94 + Math.sin(age * 2.5) * 0.06
+      : 0.98 + Math.sin(age * 1.2) * 0.02;
+    const radius = baseRadius * pulse;
+
+    ctx.save();
+    const glow = ctx.createRadialGradient(centerX, centerY, radius * 0.12, centerX, centerY, radius * 1.55);
+    glow.addColorStop(0, activated ? "rgba(109, 255, 219, 0.42)" : "rgba(89, 207, 179, 0.12)");
+    glow.addColorStop(0.55, activated ? "rgba(59, 230, 194, 0.2)" : "rgba(52, 161, 143, 0.05)");
+    glow.addColorStop(1, "rgba(21, 108, 105, 0)");
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius * 1.55, 0, Math.PI * 2);
+    ctx.fillStyle = glow;
+    ctx.fill();
+
+    ctx.translate(centerX, centerY);
+    ctx.rotate(age * (activated ? 0.42 : 0.08));
+    ctx.beginPath();
+    ctx.ellipse(0, 0, radius, radius * 0.68, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = activated ? "rgba(148, 255, 221, 0.94)" : "rgba(115, 222, 192, 0.34)";
+    ctx.lineWidth = activated ? 2.4 : 1.4;
+    ctx.shadowColor = activated ? "#62ffd0" : "#48c9aa";
+    ctx.shadowBlur = activated ? 24 : 8;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    for (let ring = 0; ring < 3; ring++) {
+      ctx.beginPath();
+      ctx.ellipse(
+        0,
+        0,
+        radius * (0.77 - ring * 0.13),
+        radius * (0.51 - ring * 0.075),
+        ring * 0.58,
+        0,
+        Math.PI * 2
+      );
+      ctx.strokeStyle = activated
+        ? `rgba(130, 255, 225, ${0.72 - ring * 0.16})`
+        : `rgba(116, 219, 193, ${0.2 - ring * 0.04})`;
+      ctx.lineWidth = activated ? 1.5 : 1;
+      ctx.stroke();
+    }
+
+    const core = ctx.createRadialGradient(0, 0, radius * 0.06, 0, 0, radius * 0.58);
+    core.addColorStop(0, activated ? "rgba(222, 255, 241, 0.95)" : "rgba(103, 210, 183, 0.28)");
+    core.addColorStop(0.35, activated ? "rgba(62, 241, 205, 0.72)" : "rgba(49, 151, 135, 0.13)");
+    core.addColorStop(1, "rgba(20, 95, 92, 0)");
+    ctx.beginPath();
+    ctx.ellipse(0, 0, radius * 0.58, radius * 0.39, 0, 0, Math.PI * 2);
+    ctx.fillStyle = core;
+    ctx.fill();
+
+    for (let arc = 0; arc < 3; arc++) {
+      ctx.beginPath();
+      ctx.ellipse(
+        0,
+        0,
+        radius * (0.43 - arc * 0.08),
+        radius * (0.18 - arc * 0.025),
+        age * (activated ? 0.8 : 0.16) + arc * 1.9,
+        0.2,
+        Math.PI * 1.65
+      );
+      ctx.strokeStyle = activated
+        ? "rgba(224, 255, 238, 0.72)"
+        : "rgba(123, 232, 197, 0.2)";
+      ctx.lineWidth = activated ? 1.6 : 1;
+      ctx.stroke();
+    }
+
+    const particleCount = activated ? 14 : 8;
+    for (let index = 0; index < particleCount; index++) {
+      const angle = (index / particleCount) * Math.PI * 2 + age * (activated ? 0.8 : 0.18);
+      const orbit = radius * (0.78 + 0.22 * Math.sin(age * 1.6 + index));
+      const particleX = Math.cos(angle) * orbit;
+      const particleY = Math.sin(angle) * orbit * 0.68;
+      ctx.beginPath();
+      ctx.arc(particleX, particleY, activated ? 2 : 1.2, 0, Math.PI * 2);
+      ctx.fillStyle = activated ? "rgba(221, 255, 239, 0.95)" : "rgba(162, 241, 210, 0.48)";
+      ctx.shadowColor = activated ? "#7dffd4" : "#62d6b6";
+      ctx.shadowBlur = activated ? 12 : 5;
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawGroveSoilAndRoots() {
@@ -1037,6 +1147,7 @@
 
   function drawFungalGrove() {
     drawGroveBackground();
+    drawSkyPortal();
     drawPlanisphereComponents();
     drawGroveSoilAndRoots();
     drawConstellationAlignment();

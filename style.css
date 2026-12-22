@@ -246,6 +246,36 @@ h1 span {
   line-height: 1.45;
 }
 
+.portal-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: #91a99a;
+  font-size: 0.78rem;
+}
+
+.portal-status::before {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: rgba(145, 169, 154, 0.2);
+  content: "";
+}
+
+.portal-status[data-state="activated"] {
+  color: #9cf4d0;
+  font-weight: 700;
+}
+
+.portal-status[data-state="activated"]::before {
+  border-color: #a9ffdb;
+  background: #79f4c1;
+  box-shadow: 0 0 12px rgba(121, 244, 193, 0.9);
+}
+
 .constellation-objectives {
   position: absolute;
   top: 60px;
