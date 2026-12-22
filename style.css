@@ -246,6 +246,62 @@ h1 span {
   line-height: 1.45;
 }
 
+.spin-controls {
+  position: absolute;
+  bottom: 24px;
+  left: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid rgba(156, 226, 197, 0.2);
+  border-radius: 12px;
+  background: rgba(7, 15, 19, 0.82);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(14px);
+  pointer-events: auto;
+}
+
+.spin-copy {
+  display: grid;
+  gap: 2px;
+  margin-right: 4px;
+}
+
+.spin-title {
+  color: #d8f3dc;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.spin-hint {
+  color: #91a99a;
+  font-size: 0.68rem;
+}
+
+.spin-button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(156, 226, 197, 0.25);
+  border-radius: 8px;
+  background: rgba(13, 28, 28, 0.75);
+  color: #caffdf;
+  font: inherit;
+  font-size: 1.2rem;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.spin-button:hover {
+  border-color: rgba(156, 226, 197, 0.65);
+  background: rgba(35, 61, 52, 0.9);
+}
+
+.spin-button:focus-visible {
+  outline: 2px solid #bcf6d1;
+  outline-offset: 3px;
+}
+
 @media (max-width: 600px) {
   .screen {
     place-items: start center;
@@ -270,6 +326,11 @@ h1 span {
   .game-screen {
     place-items: start center;
     padding: 12px;
+  }
+
+  .spin-controls {
+    bottom: 12px;
+    left: 12px;
   }
 }
 

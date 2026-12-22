@@ -57,6 +57,8 @@
     elapsedTime: 0,
     deltaTime: 0,
     lastTimestamp: 0,
+    spinDirection: 0,
+    spinVelocity: 0,
     fps: 60,
     hoveredNode: -1,
     selectedNode: -1,
@@ -68,6 +70,14 @@
     },
   };
 
+  const pressedSpinKeys = new Set();
+  const spinKeyDirections = {
+    ArrowLeft: -1,
+    KeyA: -1,
+    ArrowRight: 1,
+    KeyD: 1,
+  };
+
   class PlanisphereComponent {
     constructor({ x = 0.5, y = 0.5, radius, rotation = 0, rotationSpeed = 0 }) {
       this.x = x;
@@ -77,8 +87,8 @@
       this.rotationSpeed = rotationSpeed;
     }
 
-    update(dt) {
-      this.rotation = (this.rotation + this.rotationSpeed * dt) % (Math.PI * 2);
+    update(dt, spinVelocity = 0) {
+      this.rotation = (this.rotation + (this.rotationSpeed + spinVelocity) * dt) % (Math.PI * 2);
     }
 
     withTransform(ctx, width, height, draw) {
@@ -303,6 +313,25 @@
     });
 
     document.getElementById("backToMenuButton").addEventListener("click", showTitleScreen);
+    document.getElementById("spinLeftButton").addEventListener("click", () => spinStarWheel(-1));
+    document.getElementById("spinRightButton").addEventListener("click", () => spinStarWheel(1));
+
+    window.addEventListener("keydown", (event) => {
+      if (state.mode !== "playing" || !spinKeyDirections[event.code]) return;
+      event.preventDefault();
+      pressedSpinKeys.add(event.code);
+      updateSpinDirection();
+    });
+
+    window.addEventListener("keyup", (event) => {
+      if (!pressedSpinKeys.delete(event.code)) return;
+      updateSpinDirection();
+    });
+
+    window.addEventListener("blur", () => {
+      pressedSpinKeys.clear();
+      state.spinDirection = 0;
+    });
 
     canvas.addEventListener("pointermove", (event) => {
       const rect = canvas.getBoundingClientRect();
@@ -340,6 +369,19 @@
       const dy = y - node.y * state.height;
       return dx * dx + dy * dy <= hitRadius * hitRadius;
     });
+  }
+
+  function updateSpinDirection() {
+    let direction = 0;
+    pressedSpinKeys.forEach((key) => {
+      direction += spinKeyDirections[key];
+    });
+    state.spinDirection = Math.max(-1, Math.min(1, direction));
+  }
+
+  function spinStarWheel(direction) {
+    if (state.mode !== "playing") return;
+    state.spinVelocity = Math.max(-3.5, Math.min(3.5, state.spinVelocity + direction * 2.2));
   }
 
   function selectSporeNode(nodeIndex) {
@@ -417,6 +459,9 @@
     state.mode = "playing";
     state.selectedNode = -1;
     state.connectedRoutes.clear();
+    pressedSpinKeys.clear();
+    state.spinDirection = 0;
+    state.spinVelocity = 0;
     interactionStatus.textContent = "Select one glowing spore, then another to grow a connected route. Press 1 through 4.";
     levelTitle.textContent = level.title;
     levelDescription.textContent = level.description;
@@ -428,6 +473,9 @@
 
   function showTitleScreen() {
     state.mode = "title";
+    pressedSpinKeys.clear();
+    state.spinDirection = 0;
+    state.spinVelocity = 0;
     gameScreen.hidden = true;
     titleScreen.hidden = false;
     document.getElementById("startGameButton").focus();
@@ -439,7 +487,10 @@
    */
   function update(dt) {
     state.elapsedTime += dt;
-    planisphereComponents.forEach((component) => component.update(dt));
+    state.spinVelocity += state.spinDirection * 5 * dt;
+    state.spinVelocity *= Math.exp(-2.2 * dt);
+    state.spinVelocity = Math.max(-3.5, Math.min(3.5, state.spinVelocity));
+    planisphereComponents.forEach((component) => component.update(dt, state.spinVelocity));
     if (dt > 0) {
       const instantFps = 1 / dt;
       state.fps = state.fps * 0.9 + instantFps * 0.1;
