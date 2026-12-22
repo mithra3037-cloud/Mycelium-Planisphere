@@ -11,7 +11,11 @@
   const levelObjective = document.getElementById("levelObjective");
   const interactionStatus = document.getElementById("interactionStatus");
   const portalStatus = document.getElementById("portalStatus");
+  const tutorialGuide = document.getElementById("tutorialGuide");
+  const tutorialStepLabel = document.getElementById("tutorialStepLabel");
+  const tutorialInstruction = document.getElementById("tutorialInstruction");
   const moveBudgetStatus = document.getElementById("moveBudgetStatus");
+  const spinControls = document.querySelector(".spin-controls");
   const spinButtons = [
     document.getElementById("spinLeftButton"),
     document.getElementById("spinRightButton"),
@@ -124,8 +128,8 @@
   const levels = {
     1: {
       title: "Level 1 — Forest Floor",
-      description: "Guide the first fungal threads through the woodland.",
-      objective: "Objective: connect the scattered spores",
+      description: "Learn to turn the planisphere and weave your first fungal paths.",
+      objective: "Objective: match all three constellations and awaken the portal",
     },
     2: {
       title: "Level 2 — Deep Roots",
@@ -153,6 +157,7 @@
     spinVelocity: 0,
     totalMoves: 12,
     remainingMoves: 12,
+    tutorialHasRotated: false,
     completedConstellations: new Set(),
     portalState: "inactive",
     portalActivatedAt: 0,
@@ -581,7 +586,11 @@
         state.completedConstellations.add(target.name);
         state.remainingMoves = Math.min(state.totalMoves, state.remainingMoves + 1);
         updateMoveBudgetDisplay();
-        interactionStatus.textContent = `${target.name} matched! 1 move refunded.`;
+        const tutorialComplete = state.currentLevel === 1 && target.name === "The Arc";
+        updateTutorialGuide();
+        interactionStatus.textContent = tutorialComplete
+          ? `${target.name} matched! 1 move refunded. Tutorial complete; spore barriers now cycle.`
+          : `${target.name} matched! 1 move refunded.`;
       }
 
       const isComplete = state.completedConstellations.has(target.name);
@@ -692,6 +701,47 @@
     });
   }
 
+  function getTutorialStep() {
+    if (state.currentLevel !== 1 || state.completedConstellations.has("The Arc")) {
+      return -1;
+    }
+    if (!state.tutorialHasRotated) return 0;
+    return state.connectedRoutes.has(0) ? 2 : 1;
+  }
+
+  function updateTutorialGuide() {
+    const step = getTutorialStep();
+    const steps = [
+      {
+        title: "Step 1 of 3 · Turn the star-wheel",
+        instruction: "Use the arrow buttons or A/D keys to rotate. Each turn costs one move.",
+      },
+      {
+        title: "Step 2 of 3 · Grow a hyphae path",
+        instruction: "Connect spores 1 and 2 along the glowing route. Click them, or focus the board and press 1, then 2.",
+      },
+      {
+        title: "Step 3 of 3 · Match The Arc",
+        instruction: "Rotate until the bright stars meet The Arc's outlines. A match completes the pattern and refunds one move.",
+      },
+    ];
+    const active = step >= 0;
+
+    tutorialGuide.hidden = !active;
+    gameScreen.dataset.tutorialActive = String(active);
+    spinControls.dataset.tutorialActive = String(step === 0 || step === 2);
+    constellationTargetCards.get("The Arc").card.dataset.tutorialTarget =
+      String(step === 2);
+    if (!active) return;
+
+    if (tutorialStepLabel.textContent !== steps[step].title) {
+      tutorialStepLabel.textContent = steps[step].title;
+    }
+    if (tutorialInstruction.textContent !== steps[step].instruction) {
+      tutorialInstruction.textContent = steps[step].instruction;
+    }
+  }
+
   function ensureMovesAvailable() {
     if (state.remainingMoves === 0) {
       interactionStatus.textContent =
@@ -705,6 +755,10 @@
     if (!ensureMovesAvailable()) return false;
     state.remainingMoves--;
     updateMoveBudgetDisplay();
+    if (state.currentLevel === 1 && !state.completedConstellations.has("The Arc")) {
+      state.tutorialHasRotated = true;
+      updateTutorialGuide();
+    }
     if (state.remainingMoves === 0) {
       pressedSpinKeys.clear();
       state.spinDirection = 0;
@@ -753,6 +807,7 @@
     const newRoutes = route.filter((routeIndex) => !state.connectedRoutes.has(routeIndex));
     route.forEach((routeIndex) => state.connectedRoutes.add(routeIndex));
     state.selectedNode = nodeIndex;
+    updateTutorialGuide();
     updateConstellationValidation();
 
     if (newRoutes.length === 0) {
@@ -805,6 +860,7 @@
     state.currentLevel = levelNumber;
     state.mode = "playing";
     state.remainingMoves = state.totalMoves;
+    state.tutorialHasRotated = false;
     updateMoveBudgetDisplay();
     state.selectedNode = -1;
     state.connectedRoutes.clear();
@@ -828,6 +884,7 @@
     titleScreen.hidden = true;
     gameScreen.hidden = false;
     updateConstellationValidation();
+    updateTutorialGuide();
     document.getElementById("backToMenuButton").focus();
   }
 
@@ -847,7 +904,7 @@
    */
   function update(dt) {
     state.elapsedTime += dt;
-    if (state.mode === "playing") {
+    if (state.mode === "playing" && getTutorialStep() < 0) {
       updateDormantSpores(dt);
     }
     state.spinVelocity += state.spinDirection * 5 * dt;
@@ -1444,6 +1501,53 @@
     drawDormantSpores();
     drawGroveDecorations();
     drawSporeNodes();
+    drawTutorialGuidance();
+  }
+
+  function drawTutorialGuidance() {
+    const step = getTutorialStep();
+    if (step < 0) return;
+
+    const { width, height, elapsedTime } = state;
+    const scale = Math.min(width / 1000, height / 650);
+    const pulse = 1 + Math.sin(elapsedTime * 4) * 0.08;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 226, 145, 0.88)";
+    ctx.lineWidth = Math.max(2, 3 * scale);
+    ctx.shadowColor = "#ffe39d";
+    ctx.shadowBlur = 14 * scale;
+
+    if (step === 0) {
+      ctx.beginPath();
+      ctx.arc(state.centerX, state.centerY, state.radius + 9 * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (step === 1) {
+      const [x1, y1, cx1, cy1, cx2, cy2, x2, y2] = hyphaeRoutes[0].curve;
+      ctx.beginPath();
+      ctx.moveTo(x1 * width, y1 * height);
+      ctx.bezierCurveTo(cx1 * width, cy1 * height, cx2 * width, cy2 * height, x2 * width, y2 * height);
+      ctx.setLineDash([8 * scale, 6 * scale]);
+      ctx.lineWidth = Math.max(6, 10 * scale);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      [0, 1].forEach((nodeIndex) => {
+        const node = sporeNodes[nodeIndex];
+        ctx.beginPath();
+        ctx.arc(node.x * width, node.y * height, Math.max(24, 30 * scale) * pulse, 0, Math.PI * 2);
+        ctx.lineWidth = Math.max(2, 3 * scale);
+        ctx.stroke();
+      });
+    } else {
+      const target = constellationTargets[0];
+      target.stars.forEach((star) => {
+        const point = getRotatedTargetStar(star, target.rotation);
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, Math.max(7, 10 * scale) * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+    }
+
+    ctx.restore();
   }
 
   /**
