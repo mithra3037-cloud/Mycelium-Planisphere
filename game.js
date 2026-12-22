@@ -577,8 +577,11 @@
       );
       const complete = starsAligned && routeConnected;
 
-      if (complete) {
+      if (complete && !state.completedConstellations.has(target.name)) {
         state.completedConstellations.add(target.name);
+        state.remainingMoves = Math.min(state.totalMoves, state.remainingMoves + 1);
+        updateMoveBudgetDisplay();
+        interactionStatus.textContent = `${target.name} matched! 1 move refunded.`;
       }
 
       const isComplete = state.completedConstellations.has(target.name);
