@@ -18,6 +18,18 @@
     { x: 0.82, y: 0.82 },
   ];
 
+  const hyphaeRoutes = [
+    { from: 0, to: 1, curve: [0.2, 0.52, 0.28, 0.5, 0.32, 0.4, 0.4, 0.38] },
+    { from: 1, to: 2, curve: [0.4, 0.38, 0.48, 0.31, 0.51, 0.49, 0.56, 0.65] },
+    { from: 2, to: 3, curve: [0.56, 0.65, 0.65, 0.72, 0.72, 0.82, 0.82, 0.82] },
+  ];
+
+  const decorativeHyphae = [
+    [0.4, 0.38, 0.37, 0.27, 0.27, 0.25, 0.22, 0.2],
+    [0.56, 0.65, 0.52, 0.8, 0.4, 0.82, 0.35, 0.91],
+    [0.82, 0.82, 0.86, 0.82, 0.91, 0.93, 0.96, 0.92],
+  ];
+
   const levels = {
     1: {
       title: "Level 1 — Forest Floor",
@@ -48,6 +60,7 @@
     fps: 60,
     hoveredNode: -1,
     selectedNode: -1,
+    connectedRoutes: new Set(),
     pointer: {
       x: 0,
       y: 0,
@@ -330,8 +343,68 @@
   }
 
   function selectSporeNode(nodeIndex) {
+    if (state.selectedNode < 0) {
+      state.selectedNode = nodeIndex;
+      interactionStatus.textContent = `Spore node ${nodeIndex + 1} selected. Choose another node to grow the hyphae.`;
+      return;
+    }
+
+    if (state.selectedNode === nodeIndex) {
+      state.selectedNode = -1;
+      interactionStatus.textContent = "Connection cancelled. Select a starting spore.";
+      return;
+    }
+
+    const startingNode = state.selectedNode;
+    const route = findHyphaeRoute(startingNode, nodeIndex);
+    if (route === null) {
+      interactionStatus.textContent = "No hyphae route connects those spores.";
+      return;
+    }
+
+    const newRoutes = route.filter((routeIndex) => !state.connectedRoutes.has(routeIndex));
+    route.forEach((routeIndex) => state.connectedRoutes.add(routeIndex));
     state.selectedNode = nodeIndex;
-    interactionStatus.textContent = `Spore node ${nodeIndex + 1} selected.`;
+
+    if (newRoutes.length === 0) {
+      interactionStatus.textContent = `Spore nodes ${startingNode + 1} and ${nodeIndex + 1} are already connected.`;
+      return;
+    }
+
+    if (state.connectedRoutes.size === hyphaeRoutes.length) {
+      interactionStatus.textContent = "Network complete: all four spore nodes are connected.";
+      return;
+    }
+
+    interactionStatus.textContent =
+      `Connected spore ${startingNode + 1} to ${nodeIndex + 1}. ` +
+      `${state.connectedRoutes.size} of ${hyphaeRoutes.length} pathways grown.`;
+  }
+
+  function findHyphaeRoute(startNode, targetNode) {
+    const queue = [{ node: startNode, route: [] }];
+    const visited = new Set([startNode]);
+
+    while (queue.length > 0) {
+      const current = queue.shift();
+      for (let routeIndex = 0; routeIndex < hyphaeRoutes.length; routeIndex++) {
+        const route = hyphaeRoutes[routeIndex];
+        const nextNode = route.from === current.node
+          ? route.to
+          : route.to === current.node
+            ? route.from
+            : -1;
+        if (nextNode < 0 || visited.has(nextNode)) continue;
+
+        const nextRoute = [...current.route, routeIndex];
+        if (nextNode === targetNode) return nextRoute;
+
+        visited.add(nextNode);
+        queue.push({ node: nextNode, route: nextRoute });
+      }
+    }
+
+    return null;
   }
 
   function startLevel(levelNumber) {
@@ -343,7 +416,8 @@
     state.currentLevel = levelNumber;
     state.mode = "playing";
     state.selectedNode = -1;
-    interactionStatus.textContent = "Select a glowing spore node, or press 1 through 4.";
+    state.connectedRoutes.clear();
+    interactionStatus.textContent = "Select one glowing spore, then another to grow a connected route. Press 1 through 4.";
     levelTitle.textContent = level.title;
     levelDescription.textContent = level.description;
     levelObjective.textContent = level.objective;
@@ -462,27 +536,23 @@
   function drawHyphaeNetwork() {
     const { width, height } = state;
     const scale = Math.min(width / 1000, height / 650);
-    const paths = [
-      [0.2, 0.52, 0.28, 0.5, 0.32, 0.4, 0.4, 0.38],
-      [0.4, 0.38, 0.48, 0.31, 0.51, 0.49, 0.56, 0.65],
-      [0.56, 0.65, 0.65, 0.72, 0.72, 0.82, 0.82, 0.82],
-      [0.4, 0.38, 0.37, 0.27, 0.27, 0.25, 0.22, 0.2],
-      [0.56, 0.65, 0.52, 0.8, 0.4, 0.82, 0.35, 0.91],
-      [0.82, 0.82, 0.86, 0.82, 0.91, 0.93, 0.96, 0.92],
-    ];
-
-    paths.forEach(([x1, y1, cx1, cy1, cx2, cy2, x2, y2]) => {
+    const traceCurve = (curve) => {
+      const [x1, y1, cx1, cy1, cx2, cy2, x2, y2] = curve;
       ctx.beginPath();
       ctx.moveTo(x1 * width, y1 * height);
       ctx.bezierCurveTo(cx1 * width, cy1 * height, cx2 * width, cy2 * height, x2 * width, y2 * height);
+    };
+
+    hyphaeRoutes.forEach((route, routeIndex) => {
+      const active = state.connectedRoutes.has(routeIndex);
+
+      traceCurve(route.curve);
       ctx.strokeStyle = "rgba(3, 11, 12, 0.78)";
       ctx.lineWidth = Math.max(13, 27 * scale);
       ctx.lineCap = "round";
       ctx.stroke();
 
-      ctx.beginPath();
-      ctx.moveTo(x1 * width, y1 * height);
-      ctx.bezierCurveTo(cx1 * width, cy1 * height, cx2 * width, cy2 * height, x2 * width, y2 * height);
+      traceCurve(route.curve);
       ctx.strokeStyle = "rgba(39, 117, 93, 0.28)";
       ctx.lineWidth = Math.max(5, 11 * scale);
       ctx.shadowColor = "rgba(84, 233, 168, 0.58)";
@@ -490,11 +560,60 @@
       ctx.stroke();
       ctx.shadowBlur = 0;
 
-      ctx.beginPath();
-      ctx.moveTo(x1 * width, y1 * height);
-      ctx.bezierCurveTo(cx1 * width, cy1 * height, cx2 * width, cy2 * height, x2 * width, y2 * height);
+      traceCurve(route.curve);
       ctx.strokeStyle = "rgba(127, 237, 183, 0.42)";
       ctx.lineWidth = Math.max(1.5, 2.4 * scale);
+      ctx.stroke();
+
+      if (active) {
+        traceCurve(route.curve);
+        ctx.strokeStyle = "rgba(80, 240, 153, 0.72)";
+        ctx.lineWidth = Math.max(6, 9 * scale);
+        ctx.shadowColor = "#56f5a1";
+        ctx.shadowBlur = 19 * scale;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        traceCurve(route.curve);
+        ctx.strokeStyle = "rgba(210, 255, 222, 0.9)";
+        ctx.lineWidth = Math.max(1.5, 2.5 * scale);
+        ctx.stroke();
+
+        const progress = (state.elapsedTime * 0.18 + routeIndex * 0.31) % 1;
+        const inverse = 1 - progress;
+        const [x1, y1, cx1, cy1, cx2, cy2, x2, y2] = route.curve;
+        const x = (
+          inverse ** 3 * x1 +
+          3 * inverse ** 2 * progress * cx1 +
+          3 * inverse * progress ** 2 * cx2 +
+          progress ** 3 * x2
+        ) * width;
+        const y = (
+          inverse ** 3 * y1 +
+          3 * inverse ** 2 * progress * cy1 +
+          3 * inverse * progress ** 2 * cy2 +
+          progress ** 3 * y2
+        ) * height;
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(2, 3 * scale), 0, Math.PI * 2);
+        ctx.fillStyle = "#e5ffeb";
+        ctx.shadowColor = "#69ffa9";
+        ctx.shadowBlur = 12 * scale;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    });
+
+    decorativeHyphae.forEach((curve) => {
+      traceCurve(curve);
+      ctx.strokeStyle = "rgba(3, 11, 12, 0.64)";
+      ctx.lineWidth = Math.max(7, 14 * scale);
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      traceCurve(curve);
+      ctx.strokeStyle = "rgba(39, 117, 93, 0.19)";
+      ctx.lineWidth = Math.max(2.5, 5 * scale);
       ctx.stroke();
     });
   }
@@ -579,6 +698,9 @@
       const x = node.x * width;
       const y = node.y * height;
       const isFocused = index === hoveredNode || index === selectedNode;
+      const isConnected = hyphaeRoutes.some((route, routeIndex) =>
+        state.connectedRoutes.has(routeIndex) && (route.from === index || route.to === index)
+      );
       const pulse = 1 + Math.sin(elapsedTime * 2 + index) * 0.08;
       const outerRadius = (isFocused ? 31 : 25) * scale * pulse;
 
@@ -587,7 +709,9 @@
       ctx.arc(x, y, outerRadius, 0, Math.PI * 2);
       ctx.fillStyle = isFocused ? "rgba(130, 246, 185, 0.1)" : "rgba(92, 223, 159, 0.045)";
       ctx.fill();
-      ctx.strokeStyle = isFocused ? "rgba(171, 255, 204, 0.95)" : "rgba(132, 240, 184, 0.72)";
+      ctx.strokeStyle = isFocused || isConnected
+        ? "rgba(171, 255, 204, 0.95)"
+        : "rgba(132, 240, 184, 0.72)";
       ctx.lineWidth = isFocused ? 2 : 1.5;
       ctx.setLineDash(isFocused ? [] : [3 * scale, 4 * scale]);
       ctx.stroke();
@@ -597,7 +721,7 @@
       ctx.shadowBlur = (isFocused ? 22 : 14) * scale;
       ctx.beginPath();
       ctx.arc(x, y, nodeRadius * pulse, 0, Math.PI * 2);
-      ctx.fillStyle = isFocused ? "#e1ffe9" : "#a6f4c5";
+      ctx.fillStyle = isFocused || isConnected ? "#e1ffe9" : "#a6f4c5";
       ctx.fill();
       ctx.shadowBlur = 0;
 
