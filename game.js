@@ -13,6 +13,7 @@
   const interactionStatus = document.getElementById("interactionStatus");
   const portalStatus = document.getElementById("portalStatus");
   const levelCompletionStatus = document.getElementById("levelCompletionStatus");
+  const dualObjectiveStatus = document.getElementById("dualObjectiveStatus");
   const tutorialGuide = document.getElementById("tutorialGuide");
   const tutorialStepLabel = document.getElementById("tutorialStepLabel");
   const tutorialInstruction = document.getElementById("tutorialInstruction");
@@ -160,8 +161,8 @@
       y: 0.26,
       routeIndex: 1,
       interactionRadius: 0.052,
-      cycleDuration: 13,
-      activeDuration: 3,
+      cycleDuration: 10,
+      activeDuration: 4,
       phaseOffset: 1,
       branch: [0.35, 0.2, 0.37, 0.24, 0.39, 0.25, 0.4, 0.26],
     },
@@ -171,8 +172,8 @@
       y: 0.75,
       routeIndex: 5,
       interactionRadius: 0.052,
-      cycleDuration: 16,
-      activeDuration: 3.5,
+      cycleDuration: 12,
+      activeDuration: 4.5,
       phaseOffset: 2,
       branch: [0.34, 0.68, 0.37, 0.7, 0.38, 0.73, 0.4, 0.75],
     },
@@ -182,8 +183,8 @@
       y: 0.55,
       routeIndex: 8,
       interactionRadius: 0.052,
-      cycleDuration: 18,
-      activeDuration: 4,
+      cycleDuration: 14,
+      activeDuration: 5,
       phaseOffset: 0.5,
       branch: [0.51, 0.4, 0.55, 0.43, 0.54, 0.5, 0.56, 0.55],
     },
@@ -193,8 +194,8 @@
       y: 0.81,
       routeIndex: 10,
       interactionRadius: 0.052,
-      cycleDuration: 20,
-      activeDuration: 4,
+      cycleDuration: 15,
+      activeDuration: 5,
       phaseOffset: 3,
       branch: [0.63, 0.84, 0.66, 0.79, 0.7, 0.8, 0.72, 0.81],
     },
@@ -207,6 +208,7 @@
       rotation: 0.98,
       requiredRoutes: [0, 1, 2, 3],
       routeLabel: "Upper split",
+      dualGroup: "Twin Lanes",
       stars: [
         { x: 0.06, y: 0.56 },
         { x: 0.18, y: 0.28 },
@@ -224,6 +226,7 @@
       rotation: 1.96,
       requiredRoutes: [4, 5, 6, 7],
       routeLabel: "Lower split",
+      dualGroup: "Twin Lanes",
       stars: [
         { x: 0.08, y: 0.36 },
         { x: 0.22, y: 0.67 },
@@ -242,6 +245,7 @@
       rotation: 2.94,
       requiredRoutes: [8, 9, 10],
       routeLabel: "Root crossings",
+      dualGroup: "Braid Crossing",
       stars: [
         { x: 0.1, y: 0.34 },
         { x: 0.27, y: 0.16 },
@@ -271,12 +275,21 @@
       description: "Learn to turn the planisphere and weave your first fungal paths.",
       objective: "Objective: match all three constellations and awaken the portal",
       patternInstructions: "Connect each spore pair; exact matches refund one move.",
+      totalMoves: 12,
+      positionTolerance: 0.035,
+      dualPairs: [],
     },
     2: {
       title: "Level 2 — Deep Roots",
       description: "Navigate branching split lanes beneath the ancient roots.",
       objective: "Objective: reveal the braided constellations and awaken the portal",
       patternInstructions: "Weave each split lane before aligning its pattern; exact matches refund one move.",
+      totalMoves: 10,
+      positionTolerance: 0.022,
+      dualPairs: [
+        { name: "Twin Lanes", targets: ["Split Crown", "Forked Root"], routeLabel: "Upper + lower" },
+        { name: "Braid Crossing", targets: ["Forked Root", "Deep Braid"], routeLabel: "Crossing lanes" },
+      ],
     },
   };
 
@@ -301,6 +314,7 @@
     remainingMoves: 12,
     tutorialHasRotated: false,
     completedConstellations: new Set(),
+    completedDualPairs: new Set(),
     levelComplete: false,
     portalState: "inactive",
     portalActivatedAt: 0,
@@ -621,6 +635,9 @@
       decorativeHyphae,
       planisphereComponents,
       wheelBaseRotations: planisphereComponents.map((component) => component.rotation),
+      totalMoves: 12,
+      positionTolerance: 0.035,
+      dualPairs: [],
     },
     2: {
       nodes: deepRootNodes,
@@ -630,6 +647,12 @@
       decorativeHyphae: deepRootDecorativeHyphae,
       planisphereComponents: deepRootPlanisphereComponents,
       wheelBaseRotations: deepRootPlanisphereComponents.map((component) => component.rotation),
+      totalMoves: 10,
+      positionTolerance: 0.022,
+      dualPairs: [
+        { name: "Twin Lanes", targets: ["Split Crown", "Forked Root"], routeLabel: "Upper + lower" },
+        { name: "Braid Crossing", targets: ["Forked Root", "Deep Braid"], routeLabel: "Crossing lanes" },
+      ],
     },
   };
 
@@ -798,6 +821,10 @@
       const route = document.createElement("span");
       route.className = "constellation-route";
       route.textContent = target.routeLabel;
+      if (target.dualGroup) {
+        card.dataset.dualTarget = "true";
+        route.textContent = `Dual • ${target.routeLabel}`;
+      }
       const status = document.createElement("span");
       status.className = "constellation-status";
       status.textContent = "Misaligned";
@@ -826,9 +853,41 @@
     }));
   }
 
+  function updateDualObjectiveStatus() {
+    if (state.currentLevel !== 2) {
+      dualObjectiveStatus.hidden = true;
+      dualObjectiveStatus.textContent = "";
+      return;
+    }
+
+    activeLevelData.dualPairs.forEach((pair) => {
+      const revealed = pair.targets.every((name) =>
+        state.completedConstellations.has(name)
+      );
+      if (revealed) state.completedDualPairs.add(pair.name);
+    });
+
+    const completedPairs = state.completedDualPairs.size;
+    const totalPairs = activeLevelData.dualPairs.length;
+    dualObjectiveStatus.hidden = false;
+    dualObjectiveStatus.dataset.state =
+      completedPairs === totalPairs ? "complete" : "active";
+    dualObjectiveStatus.textContent =
+      `Dual objectives ${completedPairs}/${totalPairs} · ` +
+      (completedPairs === totalPairs
+        ? "all paired lanes revealed"
+        : activeLevelData.dualPairs
+          .filter((pair) => !state.completedDualPairs.has(pair.name))
+          .map((pair) => pair.name)
+          .join(" + "));
+  }
+
   function updateConstellationValidation() {
     let completedCount = 0;
-    const positionTolerance = Math.max(3, state.radius * 0.035);
+    const positionTolerance = Math.max(
+      3,
+      state.radius * activeLevelData.positionTolerance
+    );
     const nearTolerance = state.radius * 0.16;
     const activeTarget = activeLevelData.targets.find((target) =>
       !state.completedConstellations.has(target.name)
@@ -849,9 +908,15 @@
         updateMoveBudgetDisplay();
         const tutorialComplete = state.currentLevel === 1 && target.name === "The Arc";
         updateTutorialGuide();
-        interactionStatus.textContent = tutorialComplete
-          ? `${target.name} matched! 1 move refunded. Tutorial complete; spore barriers now cycle.`
-          : `${target.name} matched! 1 move refunded.`;
+        if (tutorialComplete) {
+          interactionStatus.textContent =
+            `${target.name} matched! 1 move refunded. Tutorial complete; spore barriers now cycle.`;
+        } else if (state.currentLevel === 2) {
+          interactionStatus.textContent =
+            `${target.name} matched! 1 move refunded. Dual-lane objective updated.`;
+        } else {
+          interactionStatus.textContent = `${target.name} matched! 1 move refunded.`;
+        }
       }
 
       const isComplete = state.completedConstellations.has(target.name);
@@ -897,7 +962,19 @@
       progressElement.textContent = progress;
     }
 
-    if (completedCount === activeLevelData.targets.length && state.portalState === "inactive") {
+    updateDualObjectiveStatus();
+    const dualObjectivesComplete =
+      state.currentLevel !== 2 ||
+      (
+        activeLevelData.dualPairs.length > 0 &&
+        state.completedDualPairs.size === activeLevelData.dualPairs.length
+      );
+
+    if (
+      completedCount === activeLevelData.targets.length &&
+      dualObjectivesComplete &&
+      state.portalState === "inactive"
+    ) {
       state.portalState = "activated";
       state.portalActivatedAt = state.elapsedTime;
       state.levelComplete = true;
@@ -905,7 +982,9 @@
       portalStatus.textContent = "Sky portal activated!";
       levelCompletionStatus.hidden = false;
       levelCompletionStatus.textContent =
-        `Level ${state.currentLevel} complete! All three constellations are aligned.`;
+        state.currentLevel === 2
+          ? `Level 2 complete! Both dual-lane objectives are revealed.`
+          : `Level ${state.currentLevel} complete! All three constellations are aligned.`;
       interactionStatus.textContent =
         `Level ${state.currentLevel} complete. The sky portal is open.`;
     }
@@ -1129,6 +1208,7 @@
     state.currentLevel = levelNumber;
     activeLevelData = levelConfigurations[levelNumber];
     state.mode = "playing";
+    state.totalMoves = activeLevelData.totalMoves;
     state.remainingMoves = state.totalMoves;
     state.tutorialHasRotated = false;
     updateMoveBudgetDisplay();
@@ -1141,6 +1221,7 @@
     }));
     resetDormantSpores();
     state.completedConstellations.clear();
+    state.completedDualPairs.clear();
     state.levelComplete = false;
     state.portalState = "inactive";
     state.portalActivatedAt = 0;
@@ -1148,6 +1229,11 @@
     portalStatus.textContent = "Sky portal dormant";
     levelCompletionStatus.hidden = true;
     levelCompletionStatus.textContent = "";
+    dualObjectiveStatus.hidden = state.currentLevel !== 2;
+    dualObjectiveStatus.textContent =
+      state.currentLevel === 2
+        ? "Dual objectives 0/2 · Twin Lanes + Braid Crossing"
+        : "";
     pressedSpinKeys.clear();
     state.spinDirection = 0;
     state.spinVelocity = 0;
