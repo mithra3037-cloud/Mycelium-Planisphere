@@ -334,6 +334,11 @@ h1 span {
   background: rgba(52, 43, 76, 0.58);
 }
 
+.constellation-target:focus-visible {
+  outline: 2px solid #bcf6d1;
+  outline-offset: 2px;
+}
+
 .constellation-objectives {
   position: absolute;
   top: 60px;
@@ -345,7 +350,7 @@ h1 span {
   background: rgba(7, 15, 19, 0.82);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
   backdrop-filter: blur(14px);
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 .constellation-heading h2 {
@@ -387,6 +392,7 @@ h1 span {
   border: 1px solid rgba(156, 226, 197, 0.12);
   border-radius: 8px;
   background: rgba(22, 39, 39, 0.58);
+  cursor: pointer;
 }
 
 .constellation-target svg {

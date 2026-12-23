@@ -19,6 +19,7 @@
   const tutorialInstruction = document.getElementById("tutorialInstruction");
   const moveBudgetStatus = document.getElementById("moveBudgetStatus");
   const spinControls = document.querySelector(".spin-controls");
+  const spinHint = document.querySelector(".spin-hint");
   const spinButtons = [
     document.getElementById("spinLeftButton"),
     document.getElementById("spinRightButton"),
@@ -310,6 +311,8 @@
     wheelAngle: 0,
     spinDirection: 0,
     spinVelocity: 0,
+    mouseSpinDirection: 0,
+    selectedTargetName: "",
     totalMoves: 12,
     remainingMoves: 12,
     tutorialHasRotated: false,
@@ -336,6 +339,7 @@
   };
 
   const pressedSpinKeys = new Set();
+  const pressedMouseSpinButtons = new Map();
   const spinKeyDirections = {
     ArrowLeft: -1,
     KeyA: -1,
@@ -695,12 +699,18 @@
     });
 
     document.getElementById("backToMenuButton").addEventListener("click", showTitleScreen);
-    document.getElementById("spinLeftButton").addEventListener("click", () => spinStarWheel(-1));
-    document.getElementById("spinRightButton").addEventListener("click", () => spinStarWheel(1));
+    bindSpinButton(document.getElementById("spinLeftButton"), -1);
+    bindSpinButton(document.getElementById("spinRightButton"), 1);
 
     window.addEventListener("keydown", (event) => {
+      if (event.code === "Escape" && state.mode === "playing") {
+        event.preventDefault();
+        cancelSelections();
+        return;
+      }
       if (state.mode !== "playing" || !spinKeyDirections[event.code]) return;
       event.preventDefault();
+      if (event.repeat || pressedSpinKeys.has(event.code)) return;
       if (!useMove()) return;
       pressedSpinKeys.add(event.code);
       updateSpinDirection();
@@ -713,7 +723,9 @@
 
     window.addEventListener("blur", () => {
       pressedSpinKeys.clear();
+      pressedMouseSpinButtons.clear();
       state.spinDirection = 0;
+      state.mouseSpinDirection = 0;
     });
 
     canvas.addEventListener("pointermove", (event) => {
@@ -730,6 +742,8 @@
 
     canvas.addEventListener("pointerdown", (event) => {
       if (state.mode !== "playing") return;
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (!event.isPrimary) return;
       const rect = canvas.getBoundingClientRect();
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
@@ -747,8 +761,14 @@
     });
 
     canvas.addEventListener("keydown", (event) => {
+      if (event.code === "Escape") {
+        event.preventDefault();
+        cancelSelections();
+        return;
+      }
       if (
         state.mode !== "playing" ||
+        event.repeat ||
         !/^[1-9]$/.test(event.key) ||
         Number(event.key) > activeLevelData.nodes.length
       ) return;
@@ -830,6 +850,18 @@
       status.textContent = "Misaligned";
       card.dataset.state = "misaligned";
       card.append(diagram, name, route, status);
+      card.tabIndex = 0;
+      card.setAttribute("role", "button");
+      card.setAttribute(
+        "aria-label",
+        `Select ${target.name}, ${target.routeLabel}`
+      );
+      card.addEventListener("click", () => selectConstellationTarget(target.name));
+      card.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        selectConstellationTarget(target.name);
+      });
       targetList.append(card);
       constellationTargetCards.set(target.name, { card, status });
     });
@@ -851,6 +883,29 @@
       const expected = getRotatedTargetStar(star, target.rotation);
       return Math.hypot(current.x - expected.x, current.y - expected.y);
     }));
+  }
+
+  function getActiveConstellationTarget() {
+    if (state.selectedTargetName) {
+      const selected = activeLevelData.targets.find((target) =>
+        target.name === state.selectedTargetName &&
+        !state.completedConstellations.has(target.name)
+      );
+      if (selected) return selected;
+    }
+    return activeLevelData.targets.find((target) =>
+      !state.completedConstellations.has(target.name)
+    );
+  }
+
+  function selectConstellationTarget(targetName) {
+    if (state.mode !== "playing") return;
+    const target = activeLevelData.targets.find((item) => item.name === targetName);
+    if (!target) return;
+    state.selectedTargetName = targetName;
+    interactionStatus.textContent = state.completedConstellations.has(targetName)
+      ? `${targetName} is complete and remains revealed.`
+      : `${targetName} selected. Follow its dotted outlines and rotate the star-wheel.`;
   }
 
   function updateDualObjectiveStatus() {
@@ -889,9 +944,7 @@
       state.radius * activeLevelData.positionTolerance
     );
     const nearTolerance = state.radius * 0.16;
-    const activeTarget = activeLevelData.targets.find((target) =>
-      !state.completedConstellations.has(target.name)
-    );
+    const activeTarget = getActiveConstellationTarget();
 
     activeLevelData.targets.forEach((target) => {
       const positionError = getTargetPositionError(target);
@@ -1031,7 +1084,47 @@
     pressedSpinKeys.forEach((key) => {
       direction += spinKeyDirections[key];
     });
+    direction += state.mouseSpinDirection;
     state.spinDirection = Math.max(-1, Math.min(1, direction));
+  }
+
+  function bindSpinButton(button, direction) {
+    button.addEventListener("pointerdown", (event) => {
+      if (state.mode !== "playing" || event.button !== 0) return;
+      event.preventDefault();
+      if (!useMove()) return;
+      button.setPointerCapture?.(event.pointerId);
+      pressedMouseSpinButtons.set(event.pointerId, direction);
+      state.mouseSpinDirection = Math.max(-1, Math.min(1,
+        state.mouseSpinDirection + direction
+      ));
+      updateSpinDirection();
+    });
+
+    const stopMouseSpin = (event) => {
+      if (!pressedMouseSpinButtons.delete(event.pointerId)) return;
+      const remainingDirections = [...pressedMouseSpinButtons.values()];
+      state.mouseSpinDirection = remainingDirections.reduce(
+        (sum, heldDirection) => sum + heldDirection,
+        0
+      );
+      state.mouseSpinDirection = Math.max(-1, Math.min(1, state.mouseSpinDirection));
+      updateSpinDirection();
+    };
+
+    button.addEventListener("pointerup", stopMouseSpin);
+    button.addEventListener("pointercancel", stopMouseSpin);
+    button.addEventListener("lostpointercapture", stopMouseSpin);
+    button.addEventListener("click", (event) => {
+      if (event.detail === 0) spinStarWheel(direction);
+    });
+  }
+
+  function cancelSelections() {
+    state.selectedNode = -1;
+    state.selectedTargetName = "";
+    interactionStatus.textContent =
+      "Selection cancelled. Choose a spore or constellation target.";
   }
 
   function updateMoveBudgetDisplay() {
@@ -1109,7 +1202,9 @@
     }
     if (state.remainingMoves === 0) {
       pressedSpinKeys.clear();
+      pressedMouseSpinButtons.clear();
       state.spinDirection = 0;
+      state.mouseSpinDirection = 0;
     }
     return true;
   }
@@ -1213,6 +1308,7 @@
     state.tutorialHasRotated = false;
     updateMoveBudgetDisplay();
     state.selectedNode = -1;
+    state.selectedTargetName = "";
     state.connectedRoutes.clear();
     state.dormantSpores = activeLevelData.sporeDefinitions.map((spore) => ({
       ...spore,
@@ -1235,7 +1331,9 @@
         ? "Dual objectives 0/2 · Twin Lanes + Braid Crossing"
         : "";
     pressedSpinKeys.clear();
+    pressedMouseSpinButtons.clear();
     state.spinDirection = 0;
+    state.mouseSpinDirection = 0;
     state.spinVelocity = 0;
     state.wheelAngle = 0;
     activeLevelData.planisphereComponents.forEach((component, index) => {
@@ -1244,6 +1342,9 @@
     interactionStatus.textContent = levelNumber === 2
       ? "Select numbered spores to grow split-lane paths. Focus the board and press 1 through 9."
       : "Select one glowing spore, then another to grow a connected route. Press 1 through 4.";
+    spinHint.textContent = levelNumber === 2
+      ? "Hold A/D, arrows, or spin buttons"
+      : "Hold A/D or arrow keys";
     levelTitle.textContent = level.title;
     levelDescription.textContent = level.description;
     levelObjective.textContent = level.objective;
@@ -1251,6 +1352,12 @@
     titleScreen.hidden = true;
     gameScreen.hidden = false;
     gameScreen.dataset.level = String(levelNumber);
+    canvas.setAttribute(
+      "aria-label",
+      levelNumber === 2
+        ? "Level 2 Deep Roots board. Use 1 through 9 to select spores, arrow keys or A/D to rotate, and Escape to cancel."
+        : "Level 1 Forest Floor board. Use 1 through 4 to select spores, arrow keys or A/D to rotate, and Escape to cancel."
+    );
     renderConstellationTargets();
     updateConstellationValidation();
     updateTutorialGuide();
@@ -1260,7 +1367,9 @@
   function showTitleScreen() {
     state.mode = "title";
     pressedSpinKeys.clear();
+    pressedMouseSpinButtons.clear();
     state.spinDirection = 0;
+    state.mouseSpinDirection = 0;
     state.spinVelocity = 0;
     gameScreen.hidden = true;
     titleScreen.hidden = false;
@@ -1904,9 +2013,7 @@
   }
 
   function drawConstellationAlignment() {
-    const target = activeLevelData.targets.find((item) =>
-      !state.completedConstellations.has(item.name)
-    );
+    const target = getActiveConstellationTarget();
     if (!target) return;
 
     const expectedPoints = target.stars.map((star) =>
