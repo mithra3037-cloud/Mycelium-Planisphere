@@ -328,7 +328,6 @@
     result: null,
     portalState: "inactive",
     portalActivatedAt: 0,
-    fps: 60,
     hoveredNode: -1,
     hoveredHazard: -1,
     selectedNode: -1,
@@ -392,8 +391,14 @@
     }) {
       super(options);
       this.rings = rings;
-      this.tickCount = tickCount;
-      this.majorEvery = majorEvery;
+      this.ticks = Array.from({ length: tickCount }, (_, index) => {
+        const angle = (index / tickCount) * Math.PI * 2;
+        return {
+          x: Math.cos(angle),
+          y: Math.sin(angle),
+          major: index % majorEvery === 0,
+        };
+      });
       this.ringTint = ringTint;
       this.majorTint = majorTint;
       this.minorTint = minorTint;
@@ -409,17 +414,18 @@
           ctx.stroke();
         });
 
-        for (let index = 0; index < this.tickCount; index++) {
-          const angle = (index / this.tickCount) * Math.PI * 2;
-          const major = index % this.majorEvery === 0;
-          const innerRadius = radius - (major ? 9 : 4);
+        for (let index = 0; index < this.ticks.length; index++) {
+          const tick = this.ticks[index];
+          const outerX = tick.x * radius;
+          const outerY = tick.y * radius;
+          const innerRadius = radius - (tick.major ? 9 : 4);
           ctx.beginPath();
-          ctx.moveTo(Math.cos(angle) * innerRadius, Math.sin(angle) * innerRadius);
-          ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
-          ctx.strokeStyle = major
+          ctx.moveTo(tick.x * innerRadius, tick.y * innerRadius);
+          ctx.lineTo(outerX, outerY);
+          ctx.strokeStyle = tick.major
             ? `rgba(${this.majorTint}, 0.38)`
             : `rgba(${this.minorTint}, 0.19)`;
-          ctx.lineWidth = major ? 1.3 : 0.8;
+          ctx.lineWidth = tick.major ? 1.3 : 0.8;
           ctx.stroke();
         }
       });
@@ -1002,13 +1008,13 @@
         label = "Complete";
       } else if (routeBlocked) {
         visualState = "path-blocked";
-        label = "Wait for spore";
+        label = "Path blocked";
       } else if (starsAligned) {
         visualState = "stars-aligned";
         label = "Connect path";
       } else if (positionError <= nearTolerance) {
         visualState = "nearly-aligned";
-        label = "Almost aligned";
+        label = "Near match";
       } else if (routeConnected) {
         visualState = "route-ready";
         label = "Rotate wheel";
@@ -1466,10 +1472,6 @@
       ) {
         showResult("loss");
       }
-    }
-    if (dt > 0) {
-      const instantFps = 1 / dt;
-      state.fps = state.fps * 0.9 + instantFps * 0.1;
     }
   }
 
@@ -2236,25 +2238,6 @@
   }
 
   /**
-   * Draw minimal title and status overlay on the canvas.
-   */
-  function drawHUD() {
-    if (state.mode !== "playing") return;
-
-    ctx.save();
-    ctx.fillStyle = "rgba(216, 243, 220, 0.85)";
-    ctx.font = "600 18px system-ui, -apple-system, sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "top";
-    ctx.fillText(levels[state.currentLevel].title, 20, 18);
-
-    ctx.fillStyle = "rgba(166, 244, 212, 0.45)";
-    ctx.font = "400 12px system-ui, -apple-system, sans-serif";
-    ctx.fillText(`FPS: ${Math.round(state.fps)}`, 20, 42);
-    ctx.restore();
-  }
-
-  /**
    * Main render pipeline.
    */
   function render() {
@@ -2265,7 +2248,6 @@
       drawPlanisphereComponents();
       drawCenterCore();
     }
-    drawHUD();
   }
 
   /**

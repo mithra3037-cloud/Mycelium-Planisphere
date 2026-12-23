@@ -461,20 +461,20 @@ h1 span {
 
 .constellation-name {
   color: #c7ded0;
-  font-size: 0.65rem;
+  font-size: 0.7rem;
   font-weight: 600;
 }
 
 .constellation-route {
-  color: #91a99a;
-  font-size: 0.53rem;
+  color: #b1c2b8;
+  font-size: 0.6rem;
 }
 
 .constellation-status {
   max-width: 100%;
   overflow: hidden;
-  color: #d99b91;
-  font-size: 0.55rem;
+  color: #efb0a6;
+  font-size: 0.6rem;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -496,6 +496,7 @@ h1 span {
 .constellation-target[data-state="complete"] {
   border-color: rgba(131, 231, 166, 0.58);
   background: rgba(36, 78, 54, 0.6);
+  box-shadow: 0 0 16px rgba(131, 231, 166, 0.2);
 }
 
 .constellation-target[data-active="true"] {
@@ -666,6 +667,15 @@ h1 span {
 
   .constellation-target svg {
     height: 20px;
+  }
+
+  .constellation-name {
+    font-size: 0.62rem;
+  }
+
+  .constellation-route,
+  .constellation-status {
+    font-size: 0.5rem;
   }
 
   .game-panel {
