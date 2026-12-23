@@ -221,6 +221,10 @@ h1 span {
   width: min(100%, 310px);
   padding: 20px;
   text-align: left;
+  pointer-events: none;
+}
+
+.game-panel .button {
   pointer-events: auto;
 }
 
@@ -401,7 +405,7 @@ h1 span {
   background: rgba(7, 15, 19, 0.82);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
   backdrop-filter: blur(14px);
-  pointer-events: auto;
+  pointer-events: none;
 }
 
 .constellation-heading h2 {
@@ -444,6 +448,7 @@ h1 span {
   border-radius: 8px;
   background: rgba(22, 39, 39, 0.58);
   cursor: pointer;
+  pointer-events: auto;
 }
 
 .constellation-target svg {
@@ -637,10 +642,40 @@ h1 span {
     padding: 12px;
   }
 
+  .constellation-objectives {
+    top: 0;
+    right: auto;
+    bottom: auto;
+    left: 12px;
+    width: min(190px, calc(100vw - 24px));
+    padding: 7px;
+  }
+
+  .constellation-instructions {
+    display: none;
+  }
+
+  .constellation-target-list {
+    gap: 4px;
+    margin-top: 5px;
+  }
+
+  .constellation-target {
+    padding: 3px 2px;
+  }
+
+  .constellation-target svg {
+    height: 20px;
+  }
+
   .game-panel {
     max-height: calc(100vh - 24px);
     overflow-y: auto;
     padding: 14px;
+  }
+
+  .game-panel #levelDescription {
+    display: none;
   }
 
   .game-panel h2 {
