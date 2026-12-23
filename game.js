@@ -9,6 +9,7 @@
   const levelTitle = document.getElementById("levelTitle");
   const levelDescription = document.getElementById("levelDescription");
   const levelObjective = document.getElementById("levelObjective");
+  const constellationInstructions = document.querySelector(".constellation-instructions");
   const interactionStatus = document.getElementById("interactionStatus");
   const portalStatus = document.getElementById("portalStatus");
   const levelCompletionStatus = document.getElementById("levelCompletionStatus");
@@ -126,16 +127,156 @@
     [0.82, 0.82, 0.86, 0.82, 0.91, 0.93, 0.96, 0.92],
   ];
 
+  const deepRootNodes = [
+    { x: 0.12, y: 0.36 },
+    { x: 0.3, y: 0.19 },
+    { x: 0.5, y: 0.35 },
+    { x: 0.7, y: 0.19 },
+    { x: 0.88, y: 0.36 },
+    { x: 0.3, y: 0.69 },
+    { x: 0.5, y: 0.82 },
+    { x: 0.7, y: 0.69 },
+    { x: 0.88, y: 0.86 },
+  ];
+
+  const deepRootRoutes = [
+    { from: 0, to: 1, curve: [0.12, 0.36, 0.16, 0.23, 0.23, 0.16, 0.3, 0.19] },
+    { from: 1, to: 2, curve: [0.3, 0.19, 0.37, 0.31, 0.42, 0.25, 0.5, 0.35] },
+    { from: 2, to: 3, curve: [0.5, 0.35, 0.55, 0.23, 0.63, 0.15, 0.7, 0.19] },
+    { from: 3, to: 4, curve: [0.7, 0.19, 0.77, 0.24, 0.82, 0.32, 0.88, 0.36] },
+    { from: 0, to: 5, curve: [0.12, 0.36, 0.18, 0.48, 0.23, 0.66, 0.3, 0.69] },
+    { from: 5, to: 6, curve: [0.3, 0.69, 0.37, 0.62, 0.43, 0.8, 0.5, 0.82] },
+    { from: 6, to: 7, curve: [0.5, 0.82, 0.57, 0.79, 0.63, 0.62, 0.7, 0.69] },
+    { from: 7, to: 4, curve: [0.7, 0.69, 0.8, 0.6, 0.78, 0.43, 0.88, 0.36] },
+    { from: 2, to: 6, curve: [0.5, 0.35, 0.46, 0.49, 0.53, 0.63, 0.5, 0.82] },
+    { from: 4, to: 8, curve: [0.88, 0.36, 0.97, 0.49, 0.98, 0.72, 0.88, 0.86] },
+    { from: 6, to: 8, curve: [0.5, 0.82, 0.61, 0.91, 0.77, 0.91, 0.88, 0.86] },
+  ];
+
+  const deepRootSporeDefinitions = [
+    {
+      name: "Deep spore 1",
+      x: 0.4,
+      y: 0.26,
+      routeIndex: 1,
+      interactionRadius: 0.052,
+      cycleDuration: 13,
+      activeDuration: 3,
+      phaseOffset: 1,
+      branch: [0.35, 0.2, 0.37, 0.24, 0.39, 0.25, 0.4, 0.26],
+    },
+    {
+      name: "Deep spore 2",
+      x: 0.4,
+      y: 0.75,
+      routeIndex: 5,
+      interactionRadius: 0.052,
+      cycleDuration: 16,
+      activeDuration: 3.5,
+      phaseOffset: 2,
+      branch: [0.34, 0.68, 0.37, 0.7, 0.38, 0.73, 0.4, 0.75],
+    },
+    {
+      name: "Deep spore 3",
+      x: 0.56,
+      y: 0.55,
+      routeIndex: 8,
+      interactionRadius: 0.052,
+      cycleDuration: 18,
+      activeDuration: 4,
+      phaseOffset: 0.5,
+      branch: [0.51, 0.4, 0.55, 0.43, 0.54, 0.5, 0.56, 0.55],
+    },
+    {
+      name: "Deep spore 4",
+      x: 0.72,
+      y: 0.81,
+      routeIndex: 10,
+      interactionRadius: 0.052,
+      cycleDuration: 20,
+      activeDuration: 4,
+      phaseOffset: 3,
+      branch: [0.63, 0.84, 0.66, 0.79, 0.7, 0.8, 0.72, 0.81],
+    },
+  ];
+
+  const deepRootConstellations = [
+    {
+      name: "Split Crown",
+      color: "#c9a8ff",
+      rotation: 0.98,
+      requiredRoutes: [0, 1, 2, 3],
+      routeLabel: "Upper split",
+      stars: [
+        { x: 0.06, y: 0.56 },
+        { x: 0.18, y: 0.28 },
+        { x: 0.36, y: 0.42 },
+        { x: 0.5, y: 0.14 },
+        { x: 0.64, y: 0.42 },
+        { x: 0.82, y: 0.28 },
+        { x: 0.94, y: 0.56 },
+      ],
+      connections: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [1, 5], [2, 4]],
+    },
+    {
+      name: "Forked Root",
+      color: "#8ecbff",
+      rotation: 1.96,
+      requiredRoutes: [4, 5, 6, 7],
+      routeLabel: "Lower split",
+      stars: [
+        { x: 0.08, y: 0.36 },
+        { x: 0.22, y: 0.67 },
+        { x: 0.38, y: 0.86 },
+        { x: 0.5, y: 0.54 },
+        { x: 0.62, y: 0.86 },
+        { x: 0.78, y: 0.67 },
+        { x: 0.92, y: 0.36 },
+        { x: 0.5, y: 0.28 },
+      ],
+      connections: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [3, 7], [7, 0], [7, 6]],
+    },
+    {
+      name: "Deep Braid",
+      color: "#a6f0d1",
+      rotation: 2.94,
+      requiredRoutes: [8, 9, 10],
+      routeLabel: "Root crossings",
+      stars: [
+        { x: 0.1, y: 0.34 },
+        { x: 0.27, y: 0.16 },
+        { x: 0.48, y: 0.34 },
+        { x: 0.72, y: 0.14 },
+        { x: 0.9, y: 0.34 },
+        { x: 0.82, y: 0.64 },
+        { x: 0.62, y: 0.86 },
+        { x: 0.38, y: 0.72 },
+        { x: 0.48, y: 0.55 },
+      ],
+      connections: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 0], [2, 8], [8, 6], [1, 8], [8, 5]],
+    },
+  ];
+
+  const deepRootDecorativeHyphae = [
+    [0.1, 0.2, 0.16, 0.11, 0.21, 0.28, 0.3, 0.19],
+    [0.31, 0.42, 0.24, 0.51, 0.18, 0.58, 0.12, 0.7],
+    [0.5, 0.15, 0.42, 0.05, 0.58, 0.08, 0.65, 0.22],
+    [0.7, 0.4, 0.77, 0.51, 0.85, 0.49, 0.93, 0.57],
+    [0.5, 0.88, 0.43, 0.98, 0.58, 0.98, 0.64, 0.84],
+  ];
+
   const levels = {
     1: {
       title: "Level 1 — Forest Floor",
       description: "Learn to turn the planisphere and weave your first fungal paths.",
       objective: "Objective: match all three constellations and awaken the portal",
+      patternInstructions: "Connect each spore pair; exact matches refund one move.",
     },
     2: {
       title: "Level 2 — Deep Roots",
-      description: "Weave a path through the roots to reach the hidden growth.",
-      objective: "Objective: find a route to the heartwood",
+      description: "Navigate branching split lanes beneath the ancient roots.",
+      objective: "Objective: reveal the braided constellations and awaken the portal",
+      patternInstructions: "Weave each split lane before aligning its pattern; exact matches refund one move.",
     },
   };
 
@@ -215,16 +356,27 @@
   }
 
   class CircularPlanisphereArray extends PlanisphereComponent {
-    constructor({ rings, tickCount, majorEvery, ...options }) {
+    constructor({
+      rings,
+      tickCount,
+      majorEvery,
+      ringTint = "147, 224, 190",
+      majorTint = "179, 244, 211",
+      minorTint = "143, 219, 183",
+      ...options
+    }) {
       super(options);
       this.rings = rings;
       this.tickCount = tickCount;
       this.majorEvery = majorEvery;
+      this.ringTint = ringTint;
+      this.majorTint = majorTint;
+      this.minorTint = minorTint;
     }
 
     draw(ctx, width, height) {
       this.withTransform(ctx, width, height, (radius) => {
-        ctx.strokeStyle = "rgba(147, 224, 190, 0.22)";
+        ctx.strokeStyle = `rgba(${this.ringTint}, 0.22)`;
         ctx.lineWidth = 1;
         this.rings.forEach((ring) => {
           ctx.beginPath();
@@ -240,8 +392,8 @@
           ctx.moveTo(Math.cos(angle) * innerRadius, Math.sin(angle) * innerRadius);
           ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
           ctx.strokeStyle = major
-            ? "rgba(179, 244, 211, 0.38)"
-            : "rgba(143, 219, 183, 0.19)";
+            ? `rgba(${this.majorTint}, 0.38)`
+            : `rgba(${this.minorTint}, 0.19)`;
           ctx.lineWidth = major ? 1.3 : 0.8;
           ctx.stroke();
         }
@@ -250,9 +402,16 @@
   }
 
   class StarWheelMask extends PlanisphereComponent {
-    constructor({ windows, ...options }) {
+    constructor({
+      windows,
+      fillColor = "rgba(20, 60, 53, 0.16)",
+      strokeColor = "rgba(149, 232, 194, 0.2)",
+      ...options
+    }) {
       super(options);
       this.windows = windows;
+      this.fillColor = fillColor;
+      this.strokeColor = strokeColor;
     }
 
     draw(ctx, width, height) {
@@ -262,9 +421,9 @@
           ctx.arc(0, 0, radius * window.outer, window.start, window.end);
           ctx.arc(0, 0, radius * window.inner, window.end, window.start, true);
           ctx.closePath();
-          ctx.fillStyle = "rgba(20, 60, 53, 0.16)";
+          ctx.fillStyle = this.fillColor;
           ctx.fill();
-          ctx.strokeStyle = "rgba(149, 232, 194, 0.2)";
+          ctx.strokeStyle = this.strokeColor;
           ctx.lineWidth = 1;
           ctx.stroke();
         });
@@ -273,9 +432,10 @@
   }
 
   class ConstellationMarker extends PlanisphereComponent {
-    constructor({ constellations, ...options }) {
+    constructor({ constellations, color = "rgba(183, 245, 212, 0.38)", ...options }) {
       super(options);
       this.constellations = constellations;
+      this.color = color;
     }
 
     draw(ctx, width, height) {
@@ -291,7 +451,7 @@
               ctx.lineTo(pointX, pointY);
             }
           });
-          ctx.strokeStyle = "rgba(183, 245, 212, 0.38)";
+          ctx.strokeStyle = this.color;
           ctx.lineWidth = 1;
           ctx.stroke();
 
@@ -380,7 +540,100 @@
     }),
   ];
 
-  const wheelBaseRotations = planisphereComponents.map((component) => component.rotation);
+  function getPlanisphereLines(target) {
+    return target.connections.map(([fromIndex, toIndex]) =>
+      [fromIndex, toIndex].map((starIndex) => {
+        const star = target.stars[starIndex];
+        return [(star.x - 0.5) * 1.4, (star.y - 0.5) * 1.4];
+      })
+    );
+  }
+
+  const deepRootPlanisphereComponents = [
+    new StarWheelMask({
+      radius: 0.37,
+      fillColor: "rgba(60, 40, 92, 0.2)",
+      strokeColor: "rgba(193, 160, 255, 0.34)",
+      windows: [
+        { inner: 0.42, outer: 0.95, start: -2.7, end: -2.2 },
+        { inner: 0.42, outer: 0.95, start: -0.5, end: 0.05 },
+        { inner: 0.42, outer: 0.95, start: 1.15, end: 1.7 },
+        { inner: 0.42, outer: 0.95, start: 2.65, end: 3.1 },
+      ],
+      rotation: 0.16,
+    }),
+    new StarWheelMask({
+      radius: 0.28,
+      fillColor: "rgba(35, 63, 104, 0.2)",
+      strokeColor: "rgba(139, 196, 255, 0.34)",
+      windows: [
+        { inner: 0.38, outer: 0.96, start: -2.3, end: -1.75 },
+        { inner: 0.38, outer: 0.96, start: -0.15, end: 0.4 },
+        { inner: 0.38, outer: 0.96, start: 1.95, end: 2.5 },
+      ],
+      rotation: -0.22,
+    }),
+    new CircularPlanisphereArray({
+      radius: 0.37,
+      rings: [0.34, 0.5, 0.68, 0.84, 1],
+      tickCount: 72,
+      majorEvery: 6,
+      ringTint: "190, 165, 255",
+      majorTint: "218, 204, 255",
+      minorTint: "164, 141, 226",
+    }),
+    new CircularPlanisphereArray({
+      radius: 0.28,
+      rings: [0.42, 0.7, 1],
+      tickCount: 48,
+      majorEvery: 4,
+      ringTint: "136, 195, 255",
+      majorTint: "197, 225, 255",
+      minorTint: "127, 176, 226",
+      rotation: 0.22,
+    }),
+    new CircularPlanisphereArray({
+      radius: 0.17,
+      rings: [0.5, 1],
+      tickCount: 36,
+      majorEvery: 3,
+      ringTint: "169, 238, 224",
+      majorTint: "208, 255, 244",
+      minorTint: "139, 206, 193",
+      rotation: -0.14,
+    }),
+    ...deepRootConstellations.map((target) => new ConstellationMarker({
+      radius: 0.36,
+      constellations: getPlanisphereLines(target),
+      color: `${target.color}88`,
+    })),
+    new StarPositionIndicator({ radius: 0.37, rotation: -Math.PI / 2 }),
+    new StarPositionIndicator({ radius: 0.37, rotation: 0.55 }),
+    new StarPositionIndicator({ radius: 0.37, rotation: 2.45 }),
+  ];
+
+  const levelConfigurations = {
+    1: {
+      nodes: sporeNodes,
+      routes: hyphaeRoutes,
+      sporeDefinitions: dormantSporeDefinitions,
+      targets: constellationTargets,
+      decorativeHyphae,
+      planisphereComponents,
+      wheelBaseRotations: planisphereComponents.map((component) => component.rotation),
+    },
+    2: {
+      nodes: deepRootNodes,
+      routes: deepRootRoutes,
+      sporeDefinitions: deepRootSporeDefinitions,
+      targets: deepRootConstellations,
+      decorativeHyphae: deepRootDecorativeHyphae,
+      planisphereComponents: deepRootPlanisphereComponents,
+      wheelBaseRotations: deepRootPlanisphereComponents.map((component) => component.rotation),
+    },
+  };
+
+  let activeLevelData = levelConfigurations[1];
 
   /**
    * Initialize and resize the canvas to match the viewport and device pixel ratio.
@@ -471,7 +724,11 @@
     });
 
     canvas.addEventListener("keydown", (event) => {
-      if (state.mode !== "playing" || !/^[1-4]$/.test(event.key)) return;
+      if (
+        state.mode !== "playing" ||
+        !/^[1-9]$/.test(event.key) ||
+        Number(event.key) > activeLevelData.nodes.length
+      ) return;
       event.preventDefault();
       selectSporeNode(Number(event.key) - 1);
     });
@@ -488,7 +745,9 @@
     const targetList = document.getElementById("constellationTargetList");
     const svgNamespace = "http://www.w3.org/2000/svg";
 
-    constellationTargets.forEach((target) => {
+    targetList.textContent = "";
+    constellationTargetCards.clear();
+    activeLevelData.targets.forEach((target) => {
       const card = document.createElement("article");
       card.className = "constellation-target";
 
@@ -571,11 +830,11 @@
     let completedCount = 0;
     const positionTolerance = Math.max(3, state.radius * 0.035);
     const nearTolerance = state.radius * 0.16;
-    const activeTarget = constellationTargets.find((target) =>
+    const activeTarget = activeLevelData.targets.find((target) =>
       !state.completedConstellations.has(target.name)
     );
 
-    constellationTargets.forEach((target) => {
+    activeLevelData.targets.forEach((target) => {
       const positionError = getTargetPositionError(target);
       const starsAligned = positionError <= positionTolerance;
       const routeBlocked = target.requiredRoutes.some(isRouteBlocked);
@@ -632,13 +891,13 @@
       }
     });
 
-    const progress = `${completedCount}/${constellationTargets.length} complete`;
+    const progress = `${completedCount}/${activeLevelData.targets.length} complete`;
     const progressElement = document.getElementById("constellationProgress");
     if (progressElement.textContent !== progress) {
       progressElement.textContent = progress;
     }
 
-    if (completedCount === constellationTargets.length && state.portalState === "inactive") {
+    if (completedCount === activeLevelData.targets.length && state.portalState === "inactive") {
       state.portalState = "activated";
       state.portalActivatedAt = state.elapsedTime;
       state.levelComplete = true;
@@ -654,7 +913,7 @@
 
   function findSporeNode(x, y) {
     const hitRadius = Math.max(24, Math.min(state.width, state.height) * 0.045);
-    return sporeNodes.findIndex((node) => {
+    return activeLevelData.nodes.findIndex((node) => {
       const dx = x - node.x * state.width;
       const dy = y - node.y * state.height;
       return dx * dx + dy * dy <= hitRadius * hitRadius;
@@ -738,8 +997,10 @@
     tutorialGuide.hidden = !active;
     gameScreen.dataset.tutorialActive = String(active);
     spinControls.dataset.tutorialActive = String(step === 0 || step === 2);
-    constellationTargetCards.get("The Arc").card.dataset.tutorialTarget =
-      String(step === 2);
+    const arcCard = constellationTargetCards.get("The Arc");
+    if (arcCard) {
+      arcCard.card.dataset.tutorialTarget = String(step === 2);
+    }
     if (!active) return;
 
     if (tutorialStepLabel.textContent !== steps[step].title) {
@@ -797,18 +1058,16 @@
     const startingNode = state.selectedNode;
     const route = findHyphaeRoute(startingNode, nodeIndex);
     if (route === null) {
-      interactionStatus.textContent = "No hyphae route connects those spores.";
-      return;
-    }
-
-    const blockedSpore = route
-      .map((routeIndex) => state.dormantSpores.find((spore) =>
-        spore.routeIndex === routeIndex && spore.active
-      ))
-      .find(Boolean);
-    if (blockedSpore) {
-      interactionStatus.textContent =
-        `${blockedSpore.name} is active; wait for pathway ${blockedSpore.routeIndex + 1} to open.`;
+      const blockedRoute = findHyphaeRoute(startingNode, nodeIndex, true);
+      const blockedSpore = blockedRoute
+        ? blockedRoute.map((routeIndex) => state.dormantSpores.find((spore) =>
+          spore.routeIndex === routeIndex && spore.active
+        ))
+          .find(Boolean)
+        : null;
+      interactionStatus.textContent = blockedSpore
+        ? `${blockedSpore.name} is active; wait for pathway ${blockedSpore.routeIndex + 1} to open.`
+        : "No hyphae route connects those spores.";
       return;
     }
 
@@ -823,24 +1082,26 @@
       return;
     }
 
-    if (state.connectedRoutes.size === hyphaeRoutes.length) {
-      interactionStatus.textContent = "Network complete: all four spore nodes are connected.";
+    if (state.connectedRoutes.size === activeLevelData.routes.length) {
+      interactionStatus.textContent =
+        `Network complete: all ${activeLevelData.nodes.length} spore nodes are connected.`;
       return;
     }
 
     interactionStatus.textContent =
       `Connected spore ${startingNode + 1} to ${nodeIndex + 1}. ` +
-      `${state.connectedRoutes.size} of ${hyphaeRoutes.length} pathways grown.`;
+      `${state.connectedRoutes.size} of ${activeLevelData.routes.length} pathways grown.`;
   }
 
-  function findHyphaeRoute(startNode, targetNode) {
+  function findHyphaeRoute(startNode, targetNode, includeBlockedRoutes = false) {
     const queue = [{ node: startNode, route: [] }];
     const visited = new Set([startNode]);
 
     while (queue.length > 0) {
       const current = queue.shift();
-      for (let routeIndex = 0; routeIndex < hyphaeRoutes.length; routeIndex++) {
-        const route = hyphaeRoutes[routeIndex];
+      for (let routeIndex = 0; routeIndex < activeLevelData.routes.length; routeIndex++) {
+        const route = activeLevelData.routes[routeIndex];
+        if (!includeBlockedRoutes && isRouteBlocked(routeIndex)) continue;
         const nextNode = route.from === current.node
           ? route.to
           : route.to === current.node
@@ -866,12 +1127,18 @@
     }
 
     state.currentLevel = levelNumber;
+    activeLevelData = levelConfigurations[levelNumber];
     state.mode = "playing";
     state.remainingMoves = state.totalMoves;
     state.tutorialHasRotated = false;
     updateMoveBudgetDisplay();
     state.selectedNode = -1;
     state.connectedRoutes.clear();
+    state.dormantSpores = activeLevelData.sporeDefinitions.map((spore) => ({
+      ...spore,
+      phase: spore.phaseOffset,
+      active: false,
+    }));
     resetDormantSpores();
     state.completedConstellations.clear();
     state.levelComplete = false;
@@ -885,15 +1152,20 @@
     state.spinDirection = 0;
     state.spinVelocity = 0;
     state.wheelAngle = 0;
-    planisphereComponents.forEach((component, index) => {
-      component.rotation = wheelBaseRotations[index];
+    activeLevelData.planisphereComponents.forEach((component, index) => {
+      component.rotation = activeLevelData.wheelBaseRotations[index];
     });
-    interactionStatus.textContent = "Select one glowing spore, then another to grow a connected route. Press 1 through 4.";
+    interactionStatus.textContent = levelNumber === 2
+      ? "Select numbered spores to grow split-lane paths. Focus the board and press 1 through 9."
+      : "Select one glowing spore, then another to grow a connected route. Press 1 through 4.";
     levelTitle.textContent = level.title;
     levelDescription.textContent = level.description;
     levelObjective.textContent = level.objective;
+    constellationInstructions.textContent = level.patternInstructions;
     titleScreen.hidden = true;
     gameScreen.hidden = false;
+    gameScreen.dataset.level = String(levelNumber);
+    renderConstellationTargets();
     updateConstellationValidation();
     updateTutorialGuide();
     document.getElementById("backToMenuButton").focus();
@@ -923,7 +1195,9 @@
     state.spinVelocity = Math.max(-3.5, Math.min(3.5, state.spinVelocity));
     const rotationVelocity = state.spinVelocity + (state.mode === "title" ? 0.08 : 0);
     state.wheelAngle = (state.wheelAngle + rotationVelocity * dt) % (Math.PI * 2);
-    planisphereComponents.forEach((component) => component.update(dt, rotationVelocity));
+    activeLevelData.planisphereComponents.forEach((component) =>
+      component.update(dt, rotationVelocity)
+    );
     if (state.mode === "playing") {
       updateConstellationValidation();
     }
@@ -937,6 +1211,7 @@
    * Clear canvas and draw deep atmospheric background.
    */
   function drawBackground() {
+    const deepRoots = state.currentLevel === 2;
     const gradient = ctx.createRadialGradient(
       state.centerX,
       state.centerY,
@@ -945,9 +1220,9 @@
       state.centerY,
       Math.max(state.width, state.height) * 0.72
     );
-    gradient.addColorStop(0, "#102126");
-    gradient.addColorStop(0.55, "#091117");
-    gradient.addColorStop(1, "#05080c");
+    gradient.addColorStop(0, deepRoots ? "#211d3b" : "#102126");
+    gradient.addColorStop(0.55, deepRoots ? "#101528" : "#091117");
+    gradient.addColorStop(1, deepRoots ? "#080a14" : "#05080c");
 
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, state.width, state.height);
@@ -955,10 +1230,11 @@
 
   function drawGroveBackground() {
     const { width, height } = state;
+    const deepRoots = state.currentLevel === 2;
     const ground = ctx.createLinearGradient(0, 0, 0, height);
-    ground.addColorStop(0, "#15201d");
-    ground.addColorStop(0.35, "#0a1717");
-    ground.addColorStop(1, "#071012");
+    ground.addColorStop(0, deepRoots ? "#211a35" : "#15201d");
+    ground.addColorStop(0.35, deepRoots ? "#11172a" : "#0a1717");
+    ground.addColorStop(1, deepRoots ? "#090d1a" : "#071012");
     ctx.fillStyle = ground;
     ctx.fillRect(0, 0, width, height);
 
@@ -970,8 +1246,11 @@
       height * 0.52,
       Math.max(width, height) * 0.62
     );
-    ambientGlow.addColorStop(0, "rgba(40, 111, 91, 0.18)");
-    ambientGlow.addColorStop(1, "rgba(4, 10, 12, 0)");
+    ambientGlow.addColorStop(
+      0,
+      deepRoots ? "rgba(105, 76, 167, 0.23)" : "rgba(40, 111, 91, 0.18)"
+    );
+    ambientGlow.addColorStop(1, deepRoots ? "rgba(8, 10, 20, 0)" : "rgba(4, 10, 12, 0)");
     ctx.fillStyle = ambientGlow;
     ctx.fillRect(0, 0, width, height);
   }
@@ -1075,39 +1354,72 @@
   function drawGroveSoilAndRoots() {
     const { width, height } = state;
     const scale = Math.min(width / 1000, height / 650);
+    const deepRoots = state.currentLevel === 2;
 
     ctx.save();
-    ctx.fillStyle = "rgba(34, 39, 29, 0.83)";
+    ctx.fillStyle = deepRoots
+      ? "rgba(28, 22, 45, 0.9)"
+      : "rgba(34, 39, 29, 0.83)";
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(width, 0);
-    ctx.lineTo(width, height * 0.1);
-    ctx.bezierCurveTo(width * 0.76, height * 0.16, width * 0.35, height * 0.07, 0, height * 0.15);
+    if (deepRoots) {
+      ctx.lineTo(width, height * 0.26);
+      ctx.bezierCurveTo(width * 0.83, height * 0.16, width * 0.73, height * 0.33, width * 0.6, height * 0.25);
+      ctx.bezierCurveTo(width * 0.45, height * 0.13, width * 0.34, height * 0.32, width * 0.21, height * 0.24);
+      ctx.bezierCurveTo(width * 0.11, height * 0.17, width * 0.08, height * 0.3, 0, height * 0.22);
+    } else {
+      ctx.lineTo(width, height * 0.1);
+      ctx.bezierCurveTo(width * 0.76, height * 0.16, width * 0.35, height * 0.07, 0, height * 0.15);
+    }
     ctx.closePath();
     ctx.fill();
 
     ctx.beginPath();
-    ctx.moveTo(0, height * 0.1);
-    ctx.bezierCurveTo(width * 0.24, height * 0.19, width * 0.62, height * 0.08, width, height * 0.14);
-    ctx.strokeStyle = "rgba(133, 153, 100, 0.22)";
+    if (deepRoots) {
+      ctx.moveTo(0, height * 0.22);
+      ctx.bezierCurveTo(width * 0.24, height * 0.31, width * 0.69, height * 0.13, width, height * 0.26);
+    } else {
+      ctx.moveTo(0, height * 0.1);
+      ctx.bezierCurveTo(width * 0.24, height * 0.19, width * 0.62, height * 0.08, width, height * 0.14);
+    }
+    ctx.strokeStyle = deepRoots
+      ? "rgba(164, 133, 212, 0.34)"
+      : "rgba(133, 153, 100, 0.22)";
     ctx.lineWidth = Math.max(1, 2 * scale);
     ctx.stroke();
 
-    const roots = [
-      [0.08, 0.08, 0.16, 0.18, 0.1, 0.3, 0.2, 0.38],
-      [0.31, 0.08, 0.28, 0.22, 0.38, 0.24, 0.36, 0.34],
-      [0.68, 0.08, 0.61, 0.2, 0.75, 0.23, 0.72, 0.35],
-      [0.93, 0.09, 0.84, 0.21, 0.9, 0.3, 0.82, 0.37],
-      [0.02, 0.84, 0.12, 0.76, 0.16, 0.88, 0.24, 0.96],
-      [0.98, 0.78, 0.84, 0.82, 0.9, 0.92, 0.79, 1],
-    ];
+    const roots = deepRoots
+      ? [
+        [0.05, 0.01, 0.11, 0.16, 0.05, 0.3, 0.18, 0.4],
+        [0.21, 0, 0.14, 0.2, 0.32, 0.24, 0.31, 0.45],
+        [0.38, 0, 0.42, 0.14, 0.34, 0.25, 0.46, 0.4],
+        [0.6, 0, 0.55, 0.19, 0.69, 0.18, 0.66, 0.39],
+        [0.8, 0, 0.9, 0.14, 0.74, 0.26, 0.82, 0.45],
+        [0.98, 0.02, 0.88, 0.18, 0.96, 0.3, 0.86, 0.42],
+        [0.02, 0.83, 0.16, 0.74, 0.2, 0.89, 0.3, 0.99],
+        [0.99, 0.74, 0.88, 0.82, 0.92, 0.96, 0.75, 1],
+        [0.34, 0.58, 0.38, 0.68, 0.44, 0.73, 0.49, 0.9],
+      ]
+      : [
+        [0.08, 0.08, 0.16, 0.18, 0.1, 0.3, 0.2, 0.38],
+        [0.31, 0.08, 0.28, 0.22, 0.38, 0.24, 0.36, 0.34],
+        [0.68, 0.08, 0.61, 0.2, 0.75, 0.23, 0.72, 0.35],
+        [0.93, 0.09, 0.84, 0.21, 0.9, 0.3, 0.82, 0.37],
+        [0.02, 0.84, 0.12, 0.76, 0.16, 0.88, 0.24, 0.96],
+        [0.98, 0.78, 0.84, 0.82, 0.9, 0.92, 0.79, 1],
+      ];
     roots.forEach(([x1, y1, cx1, cy1, cx2, cy2, x2, y2], index) => {
       ctx.beginPath();
       ctx.moveTo(x1 * width, y1 * height);
       ctx.bezierCurveTo(cx1 * width, cy1 * height, cx2 * width, cy2 * height, x2 * width, y2 * height);
-      ctx.strokeStyle = index % 2 === 0
-        ? "rgba(94, 112, 73, 0.42)"
-        : "rgba(77, 104, 79, 0.36)";
+      ctx.strokeStyle = deepRoots
+        ? index % 2 === 0
+          ? "rgba(115, 100, 157, 0.5)"
+          : "rgba(93, 111, 164, 0.4)"
+        : index % 2 === 0
+          ? "rgba(94, 112, 73, 0.42)"
+          : "rgba(77, 104, 79, 0.36)";
       ctx.lineWidth = Math.max(2, (index % 3 === 0 ? 8 : 4) * scale);
       ctx.lineCap = "round";
       ctx.stroke();
@@ -1119,6 +1431,7 @@
   function drawHyphaeNetwork() {
     const { width, height } = state;
     const scale = Math.min(width / 1000, height / 650);
+    const deepRoots = state.currentLevel === 2;
     const traceCurve = (curve) => {
       const [x1, y1, cx1, cy1, cx2, cy2, x2, y2] = curve;
       ctx.beginPath();
@@ -1126,7 +1439,7 @@
       ctx.bezierCurveTo(cx1 * width, cy1 * height, cx2 * width, cy2 * height, x2 * width, y2 * height);
     };
 
-    hyphaeRoutes.forEach((route, routeIndex) => {
+    activeLevelData.routes.forEach((route, routeIndex) => {
       const blocked = isRouteBlocked(routeIndex);
       const active = state.connectedRoutes.has(routeIndex) && !blocked;
 
@@ -1139,11 +1452,15 @@
       traceCurve(route.curve);
       ctx.strokeStyle = blocked
         ? "rgba(196, 77, 58, 0.28)"
-        : "rgba(39, 117, 93, 0.28)";
+        : deepRoots
+          ? "rgba(75, 93, 148, 0.3)"
+          : "rgba(39, 117, 93, 0.28)";
       ctx.lineWidth = Math.max(5, 11 * scale);
       ctx.shadowColor = blocked
         ? "rgba(255, 79, 58, 0.42)"
-        : "rgba(84, 233, 168, 0.58)";
+        : deepRoots
+          ? "rgba(116, 150, 255, 0.58)"
+          : "rgba(84, 233, 168, 0.58)";
       ctx.shadowBlur = blocked ? 8 * scale : 14 * scale;
       ctx.stroke();
       ctx.shadowBlur = 0;
@@ -1151,21 +1468,27 @@
       traceCurve(route.curve);
       ctx.strokeStyle = blocked
         ? "rgba(230, 126, 91, 0.44)"
-        : "rgba(127, 237, 183, 0.42)";
+        : deepRoots
+          ? "rgba(151, 183, 255, 0.5)"
+          : "rgba(127, 237, 183, 0.42)";
       ctx.lineWidth = Math.max(1.5, 2.4 * scale);
       ctx.stroke();
 
       if (active) {
         traceCurve(route.curve);
-        ctx.strokeStyle = "rgba(80, 240, 153, 0.72)";
+        ctx.strokeStyle = deepRoots
+          ? "rgba(90, 206, 242, 0.78)"
+          : "rgba(80, 240, 153, 0.72)";
         ctx.lineWidth = Math.max(6, 9 * scale);
-        ctx.shadowColor = "#56f5a1";
+        ctx.shadowColor = deepRoots ? "#67d7ff" : "#56f5a1";
         ctx.shadowBlur = 19 * scale;
         ctx.stroke();
         ctx.shadowBlur = 0;
 
         traceCurve(route.curve);
-        ctx.strokeStyle = "rgba(210, 255, 222, 0.9)";
+        ctx.strokeStyle = deepRoots
+          ? "rgba(216, 244, 255, 0.94)"
+          : "rgba(210, 255, 222, 0.9)";
         ctx.lineWidth = Math.max(1.5, 2.5 * scale);
         ctx.stroke();
 
@@ -1186,15 +1509,15 @@
         ) * height;
         ctx.beginPath();
         ctx.arc(x, y, Math.max(2, 3 * scale), 0, Math.PI * 2);
-        ctx.fillStyle = "#e5ffeb";
-        ctx.shadowColor = "#69ffa9";
+        ctx.fillStyle = deepRoots ? "#e4faff" : "#e5ffeb";
+        ctx.shadowColor = deepRoots ? "#66d9ff" : "#69ffa9";
         ctx.shadowBlur = 12 * scale;
         ctx.fill();
         ctx.shadowBlur = 0;
       }
     });
 
-    decorativeHyphae.forEach((curve) => {
+    activeLevelData.decorativeHyphae.forEach((curve) => {
       traceCurve(curve);
       ctx.strokeStyle = "rgba(3, 11, 12, 0.64)";
       ctx.lineWidth = Math.max(7, 14 * scale);
@@ -1202,7 +1525,9 @@
       ctx.stroke();
 
       traceCurve(curve);
-      ctx.strokeStyle = "rgba(39, 117, 93, 0.19)";
+      ctx.strokeStyle = deepRoots
+        ? "rgba(100, 86, 158, 0.26)"
+        : "rgba(39, 117, 93, 0.19)";
       ctx.lineWidth = Math.max(2.5, 5 * scale);
       ctx.stroke();
     });
@@ -1360,32 +1685,67 @@
   function drawGroveDecorations() {
     const { width, height } = state;
     const scale = Math.min(width / 1000, height / 650);
+    const deepRoots = state.currentLevel === 2;
 
-    [
-      [0.08, 0.47, 16, "#73d6a0", 0.2],
-      [0.92, 0.41, 21, "#8de7bd", 1.3],
-      [0.12, 0.76, 12, "#66c9aa", 2.1],
-      [0.93, 0.94, 17, "#8ecb91", 0.8],
-      [0.31, 0.19, 9, "#6dc8a5", 1.7],
-      [0.7, 0.24, 11, "#89d9ad", 2.8],
-    ].forEach(([x, y, size, hue, phase]) => drawMushroom(x, y, size, hue, phase));
+    const mushrooms = deepRoots
+      ? [
+        [0.07, 0.52, 19, "#aa91ff", 0.2],
+        [0.94, 0.47, 22, "#8caeff", 1.3],
+        [0.16, 0.82, 14, "#75d5ed", 2.1],
+        [0.93, 0.92, 18, "#c89cff", 0.8],
+        [0.38, 0.12, 12, "#8fb6ff", 1.7],
+        [0.72, 0.3, 15, "#a8a1ff", 2.8],
+        [0.53, 0.94, 11, "#78e1dc", 0.6],
+      ]
+      : [
+        [0.08, 0.47, 16, "#73d6a0", 0.2],
+        [0.92, 0.41, 21, "#8de7bd", 1.3],
+        [0.12, 0.76, 12, "#66c9aa", 2.1],
+        [0.93, 0.94, 17, "#8ecb91", 0.8],
+        [0.31, 0.19, 9, "#6dc8a5", 1.7],
+        [0.7, 0.24, 11, "#89d9ad", 2.8],
+      ];
+    mushrooms.forEach(([x, y, size, hue, phase]) => drawMushroom(x, y, size, hue, phase));
 
-    const motes = [
-      [0.12, 0.31], [0.29, 0.7], [0.34, 0.56], [0.49, 0.2],
-      [0.68, 0.83], [0.73, 0.33], [0.9, 0.62], [0.16, 0.9],
-      [0.62, 0.22], [0.84, 0.18], [0.46, 0.9], [0.08, 0.63],
-    ];
+    const motes = deepRoots
+      ? [
+        [0.1, 0.26], [0.25, 0.48], [0.36, 0.57], [0.49, 0.12],
+        [0.64, 0.83], [0.77, 0.46], [0.9, 0.61], [0.16, 0.9],
+        [0.62, 0.28], [0.84, 0.17], [0.46, 0.93], [0.08, 0.68],
+        [0.53, 0.49], [0.73, 0.75], [0.33, 0.83], [0.91, 0.23],
+      ]
+      : [
+        [0.12, 0.31], [0.29, 0.7], [0.34, 0.56], [0.49, 0.2],
+        [0.68, 0.83], [0.73, 0.33], [0.9, 0.62], [0.16, 0.9],
+        [0.62, 0.22], [0.84, 0.18], [0.46, 0.9], [0.08, 0.63],
+      ];
     ctx.save();
     motes.forEach(([x, y], index) => {
       const shimmer = 0.45 + 0.35 * Math.sin(state.elapsedTime * 1.8 + index);
       ctx.beginPath();
       ctx.arc(x * width, y * height, Math.max(1, 1.7 * scale), 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(173, 243, 186, ${shimmer})`;
+      ctx.fillStyle = deepRoots
+        ? `rgba(188, 180, 255, ${shimmer})`
+        : `rgba(173, 243, 186, ${shimmer})`;
       ctx.fill();
     });
 
     const crystalSize = Math.max(5, 11 * scale);
-    [[0.04, 0.61], [0.96, 0.68], [0.27, 0.88], [0.73, 0.91]].forEach(([x, y], index) => {
+    const crystals = deepRoots
+      ? [
+        [0.04, 0.57, "#8c83df"],
+        [0.96, 0.68, "#94a8ff"],
+        [0.25, 0.9, "#a98af0"],
+        [0.73, 0.94, "#6fcde0"],
+        [0.58, 0.08, "#ae9bff"],
+      ]
+      : [
+        [0.04, 0.61, "rgba(94, 169, 149, 0.58)"],
+        [0.96, 0.68, "rgba(119, 158, 120, 0.5)"],
+        [0.27, 0.88, "rgba(94, 169, 149, 0.58)"],
+        [0.73, 0.91, "rgba(119, 158, 120, 0.5)"],
+      ];
+    crystals.forEach(([x, y, color]) => {
       const xPos = x * width;
       const yPos = y * height;
       ctx.beginPath();
@@ -1394,7 +1754,7 @@
       ctx.lineTo(xPos, yPos + crystalSize * 0.8);
       ctx.lineTo(xPos - crystalSize * 0.48, yPos);
       ctx.closePath();
-      ctx.fillStyle = index % 2 === 0 ? "rgba(94, 169, 149, 0.58)" : "rgba(119, 158, 120, 0.5)";
+      ctx.fillStyle = color;
       ctx.fill();
     });
     ctx.restore();
@@ -1404,12 +1764,14 @@
     const { width, height, hoveredNode, selectedNode, elapsedTime } = state;
     const scale = Math.min(width / 1000, height / 650);
     const nodeRadius = Math.max(8, 10 * scale);
+    const deepRoots = state.currentLevel === 2;
+    const nodeGlow = deepRoots ? "#91caff" : "#80f4b6";
 
-    sporeNodes.forEach((node, index) => {
+    activeLevelData.nodes.forEach((node, index) => {
       const x = node.x * width;
       const y = node.y * height;
       const isFocused = index === hoveredNode || index === selectedNode;
-      const isConnected = hyphaeRoutes.some((route, routeIndex) =>
+      const isConnected = activeLevelData.routes.some((route, routeIndex) =>
         state.connectedRoutes.has(routeIndex) &&
         !isRouteBlocked(routeIndex) &&
         (route.from === index || route.to === index)
@@ -1423,22 +1785,30 @@
       ctx.fillStyle = isFocused ? "rgba(130, 246, 185, 0.1)" : "rgba(92, 223, 159, 0.045)";
       ctx.fill();
       ctx.strokeStyle = isFocused || isConnected
-        ? "rgba(171, 255, 204, 0.95)"
-        : "rgba(132, 240, 184, 0.72)";
+        ? deepRoots
+          ? "rgba(197, 226, 255, 0.98)"
+          : "rgba(171, 255, 204, 0.95)"
+        : deepRoots
+          ? "rgba(148, 198, 255, 0.78)"
+          : "rgba(132, 240, 184, 0.72)";
       ctx.lineWidth = isFocused ? 2 : 1.5;
       ctx.setLineDash(isFocused ? [] : [3 * scale, 4 * scale]);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      ctx.shadowColor = "#80f4b6";
+      ctx.shadowColor = nodeGlow;
       ctx.shadowBlur = (isFocused ? 22 : 14) * scale;
       ctx.beginPath();
       ctx.arc(x, y, nodeRadius * pulse, 0, Math.PI * 2);
-      ctx.fillStyle = isFocused || isConnected ? "#e1ffe9" : "#a6f4c5";
+      ctx.fillStyle = isFocused || isConnected
+        ? deepRoots ? "#e4f3ff" : "#e1ffe9"
+        : deepRoots ? "#9bcaff" : "#a6f4c5";
       ctx.fill();
       ctx.shadowBlur = 0;
 
-      ctx.fillStyle = isFocused ? "#d4ffe3" : "rgba(201, 241, 215, 0.78)";
+      ctx.fillStyle = isFocused
+        ? deepRoots ? "#e3f1ff" : "#d4ffe3"
+        : deepRoots ? "rgba(197, 219, 255, 0.82)" : "rgba(201, 241, 215, 0.78)";
       ctx.font = `600 ${Math.max(10, 11 * scale)}px system-ui, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -1448,7 +1818,7 @@
   }
 
   function drawConstellationAlignment() {
-    const target = constellationTargets.find((item) =>
+    const target = activeLevelData.targets.find((item) =>
       !state.completedConstellations.has(item.name)
     );
     if (!target) return;
@@ -1533,7 +1903,7 @@
       ctx.arc(state.centerX, state.centerY, state.radius + 9 * pulse, 0, Math.PI * 2);
       ctx.stroke();
     } else if (step === 1) {
-      const [x1, y1, cx1, cy1, cx2, cy2, x2, y2] = hyphaeRoutes[0].curve;
+      const [x1, y1, cx1, cy1, cx2, cy2, x2, y2] = activeLevelData.routes[0].curve;
       ctx.beginPath();
       ctx.moveTo(x1 * width, y1 * height);
       ctx.bezierCurveTo(cx1 * width, cy1 * height, cx2 * width, cy2 * height, x2 * width, y2 * height);
@@ -1542,14 +1912,14 @@
       ctx.stroke();
       ctx.setLineDash([]);
       [0, 1].forEach((nodeIndex) => {
-        const node = sporeNodes[nodeIndex];
+        const node = activeLevelData.nodes[nodeIndex];
         ctx.beginPath();
         ctx.arc(node.x * width, node.y * height, Math.max(24, 30 * scale) * pulse, 0, Math.PI * 2);
         ctx.lineWidth = Math.max(2, 3 * scale);
         ctx.stroke();
       });
     } else {
-      const target = constellationTargets[0];
+      const target = activeLevelData.targets[0];
       target.stars.forEach((star) => {
         const point = getRotatedTargetStar(star, target.rotation);
         ctx.beginPath();
@@ -1565,7 +1935,7 @@
    * Draw the circular planisphere frame and faint degree ticks.
    */
   function drawPlanisphereComponents() {
-    planisphereComponents.forEach((component) => {
+    activeLevelData.planisphereComponents.forEach((component) => {
       component.draw(ctx, state.width, state.height);
     });
   }
