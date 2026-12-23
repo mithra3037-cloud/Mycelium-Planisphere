@@ -14,6 +14,12 @@
   const portalStatus = document.getElementById("portalStatus");
   const levelCompletionStatus = document.getElementById("levelCompletionStatus");
   const dualObjectiveStatus = document.getElementById("dualObjectiveStatus");
+  const resultOverlay = document.getElementById("resultOverlay");
+  const resultEyebrow = document.getElementById("resultEyebrow");
+  const resultTitle = document.getElementById("resultTitle");
+  const resultMessage = document.getElementById("resultMessage");
+  const restartButton = document.getElementById("restartButton");
+  const resultLevelSelectButton = document.getElementById("resultLevelSelectButton");
   const tutorialGuide = document.getElementById("tutorialGuide");
   const tutorialStepLabel = document.getElementById("tutorialStepLabel");
   const tutorialInstruction = document.getElementById("tutorialInstruction");
@@ -703,17 +709,26 @@
     bindSpinButton(document.getElementById("spinRightButton"), 1);
 
     window.addEventListener("keydown", (event) => {
-      if (event.code === "Escape" && state.mode === "playing") {
+      if (state.mode !== "playing" || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.code === "Escape") {
         event.preventDefault();
         cancelSelections();
         return;
       }
-      if (state.mode !== "playing" || !spinKeyDirections[event.code]) return;
+      if (spinKeyDirections[event.code]) {
+        event.preventDefault();
+        if (event.repeat || pressedSpinKeys.has(event.code)) return;
+        if (!useMove()) return;
+        pressedSpinKeys.add(event.code);
+        updateSpinDirection();
+        return;
+      }
+
+      if (event.repeat || !/^[1-9]$/.test(event.key)) return;
+      const nodeIndex = Number(event.key) - 1;
+      if (nodeIndex >= activeLevelData.nodes.length) return;
       event.preventDefault();
-      if (event.repeat || pressedSpinKeys.has(event.code)) return;
-      if (!useMove()) return;
-      pressedSpinKeys.add(event.code);
-      updateSpinDirection();
+      selectSporeNode(nodeIndex);
     });
 
     window.addEventListener("keyup", (event) => {
@@ -758,22 +773,6 @@
 
       const nodeIndex = findSporeNode(x, y);
       if (nodeIndex >= 0) selectSporeNode(nodeIndex);
-    });
-
-    canvas.addEventListener("keydown", (event) => {
-      if (event.code === "Escape") {
-        event.preventDefault();
-        cancelSelections();
-        return;
-      }
-      if (
-        state.mode !== "playing" ||
-        event.repeat ||
-        !/^[1-9]$/.test(event.key) ||
-        Number(event.key) > activeLevelData.nodes.length
-      ) return;
-      event.preventDefault();
-      selectSporeNode(Number(event.key) - 1);
     });
 
     canvas.addEventListener("pointerleave", () => {
@@ -1157,7 +1156,7 @@
       },
       {
         title: "Step 2 of 3 · Grow a hyphae path",
-        instruction: "Connect spores 1 and 2 along the glowing route. Click them, or focus the board and press 1, then 2.",
+        instruction: "Connect spores 1 and 2 along the glowing route. Click them, or press 1, then 2.",
       },
       {
         title: "Step 3 of 3 · Match The Arc",
@@ -1184,6 +1183,12 @@
   }
 
   function ensureMovesAvailable() {
+    if (state.mode !== "playing") return false;
+    if (state.levelComplete) {
+      interactionStatus.textContent =
+        "Level complete. Return to level select to begin another journey.";
+      return false;
+    }
     if (state.remainingMoves === 0) {
       interactionStatus.textContent =
         "No moves remaining. Return to level select to try again.";
@@ -1215,6 +1220,12 @@
   }
 
   function selectSporeNode(nodeIndex) {
+    if (!Number.isInteger(nodeIndex) || nodeIndex < 0 || nodeIndex >= activeLevelData.nodes.length) {
+      if (state.mode === "playing") {
+        interactionStatus.textContent = "That spore is not part of this level. Choose a valid spore.";
+      }
+      return;
+    }
     if (!ensureMovesAvailable()) return;
 
     if (state.selectedNode < 0) {
@@ -1340,11 +1351,11 @@
       component.rotation = activeLevelData.wheelBaseRotations[index];
     });
     interactionStatus.textContent = levelNumber === 2
-      ? "Select numbered spores to grow split-lane paths. Focus the board and press 1 through 9."
+      ? "Select numbered spores to grow split-lane paths. Press 1 through 9."
       : "Select one glowing spore, then another to grow a connected route. Press 1 through 4.";
     spinHint.textContent = levelNumber === 2
       ? "Hold A/D, arrows, or spin buttons"
-      : "Hold A/D or arrow keys";
+      : "Hold A/D, arrows, or spin buttons";
     levelTitle.textContent = level.title;
     levelDescription.textContent = level.description;
     levelObjective.textContent = level.objective;
