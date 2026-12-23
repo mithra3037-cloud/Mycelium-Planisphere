@@ -114,6 +114,29 @@
           >&rarr;</button>
         </div>
       </section>
+      <section
+        id="resultOverlay"
+        class="result-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="resultTitle"
+        aria-describedby="resultMessage"
+        hidden
+      >
+        <div class="result-panel">
+          <p id="resultEyebrow" class="eyebrow"></p>
+          <h2 id="resultTitle"></h2>
+          <p id="resultMessage"></p>
+          <div class="result-actions">
+            <button id="restartButton" class="button button-primary" type="button">
+              Restart Level
+            </button>
+            <button id="resultLevelSelectButton" class="button button-secondary" type="button">
+              Level Select
+            </button>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
   <script src="game.js"></script>

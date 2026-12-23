@@ -325,6 +325,7 @@
     completedConstellations: new Set(),
     completedDualPairs: new Set(),
     levelComplete: false,
+    result: null,
     portalState: "inactive",
     portalActivatedAt: 0,
     fps: 60,
@@ -705,11 +706,29 @@
     });
 
     document.getElementById("backToMenuButton").addEventListener("click", showTitleScreen);
+    restartButton.addEventListener("click", () => startLevel(state.currentLevel));
+    resultLevelSelectButton.addEventListener("click", showTitleScreen);
+    resultOverlay.addEventListener("keydown", (event) => {
+      if (event.key !== "Tab") return;
+      if (event.shiftKey && event.target === restartButton) {
+        event.preventDefault();
+        resultLevelSelectButton.focus();
+      } else if (!event.shiftKey && event.target === resultLevelSelectButton) {
+        event.preventDefault();
+        restartButton.focus();
+      }
+    });
     bindSpinButton(document.getElementById("spinLeftButton"), -1);
     bindSpinButton(document.getElementById("spinRightButton"), 1);
 
     window.addEventListener("keydown", (event) => {
-      if (state.mode !== "playing" || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (
+        state.mode !== "playing" ||
+        state.result ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey
+      ) return;
       if (event.code === "Escape") {
         event.preventDefault();
         cancelSelections();
@@ -898,7 +917,7 @@
   }
 
   function selectConstellationTarget(targetName) {
-    if (state.mode !== "playing") return;
+    if (state.mode !== "playing" || state.result) return;
     const target = activeLevelData.targets.find((item) => item.name === targetName);
     if (!target) return;
     state.selectedTargetName = targetName;
@@ -937,6 +956,8 @@
   }
 
   function updateConstellationValidation() {
+    if (state.result) return;
+
     let completedCount = 0;
     const positionTolerance = Math.max(
       3,
@@ -1039,7 +1060,30 @@
           : `Level ${state.currentLevel} complete! All three constellations are aligned.`;
       interactionStatus.textContent =
         `Level ${state.currentLevel} complete. The sky portal is open.`;
+      showResult("win");
     }
+  }
+
+  function showResult(result) {
+    if (state.result) return;
+
+    state.result = result;
+    pressedSpinKeys.clear();
+    pressedMouseSpinButtons.clear();
+    state.spinDirection = 0;
+    state.mouseSpinDirection = 0;
+    state.spinVelocity = 0;
+
+    const won = result === "win";
+    resultEyebrow.textContent = won ? "Expedition complete" : "Try again";
+    resultTitle.textContent = won ? "Portal awakened!" : "Out of moves";
+    resultMessage.textContent = won
+      ? state.currentLevel === 2
+        ? "Both dual-lane objectives are revealed and the sky portal is open."
+        : "All three constellations are aligned and the sky portal is open."
+      : "Your move budget is exhausted before the required constellations were completed. Restart the level to try again.";
+    resultOverlay.hidden = false;
+    restartButton.focus();
   }
 
   function findSporeNode(x, y) {
@@ -1314,12 +1358,18 @@
     state.currentLevel = levelNumber;
     activeLevelData = levelConfigurations[levelNumber];
     state.mode = "playing";
+    state.result = null;
+    resultOverlay.hidden = true;
     state.totalMoves = activeLevelData.totalMoves;
     state.remainingMoves = state.totalMoves;
     state.tutorialHasRotated = false;
     updateMoveBudgetDisplay();
     state.selectedNode = -1;
     state.selectedTargetName = "";
+    state.hoveredNode = -1;
+    state.hoveredHazard = -1;
+    state.pointer.active = false;
+    canvas.style.cursor = "crosshair";
     state.connectedRoutes.clear();
     state.dormantSpores = activeLevelData.sporeDefinitions.map((spore) => ({
       ...spore,
@@ -1377,6 +1427,8 @@
 
   function showTitleScreen() {
     state.mode = "title";
+    state.result = null;
+    resultOverlay.hidden = true;
     pressedSpinKeys.clear();
     pressedMouseSpinButtons.clear();
     state.spinDirection = 0;
@@ -1393,7 +1445,7 @@
    */
   function update(dt) {
     state.elapsedTime += dt;
-    if (state.mode === "playing" && getTutorialStep() < 0) {
+    if (state.mode === "playing" && !state.result && getTutorialStep() < 0) {
       updateDormantSpores(dt);
     }
     state.spinVelocity += state.spinDirection * 5 * dt;
@@ -1406,6 +1458,14 @@
     );
     if (state.mode === "playing") {
       updateConstellationValidation();
+      if (
+        !state.result &&
+        state.remainingMoves === 0 &&
+        state.spinDirection === 0 &&
+        Math.abs(state.spinVelocity) < 0.025
+      ) {
+        showResult("loss");
+      }
     }
     if (dt > 0) {
       const instantFps = 1 / dt;
