@@ -672,6 +672,8 @@ h1 span {
     max-height: calc(100vh - 24px);
     overflow-y: auto;
     padding: 14px;
+    background: rgba(7, 15, 19, 0.48);
+    backdrop-filter: blur(3px);
   }
 
   .game-panel #levelDescription {
